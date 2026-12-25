@@ -1,49 +1,62 @@
-// Santa Dash service worker: caches the app shell so the game opens offline.
-// Bump CACHE when you change index1.html, so users get the new version.
-const CACHE = 'sxd-v1';
+// Santa Dash service worker. Bump CACHE whenever the app shell changes.
+const CACHE = 'sxd-v2';
 const SHELL = [
+  './',
   './index.html',
   './manifest.json',
-  './icons/icon-192.png',
-  './icons/icon-512.png',
-  './icons/icon-maskable-512.png'
+  './icons/santa-icon.svg'
 ];
 
-self.addEventListener('install', e => {
-  e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));
+self.addEventListener('install', event => {
+  event.waitUntil(
+    caches.open(CACHE)
+      .then(cache => cache.addAll(SHELL))
+      .then(() => self.skipWaiting())
+  );
 });
 
-self.addEventListener('activate', e => {
-  e.waitUntil(
+self.addEventListener('activate', event => {
+  event.waitUntil(
     caches.keys()
-      .then(keys => Promise.all(keys.filter(k => k !== CACHE).map(k => caches.delete(k))))
+      .then(keys => Promise.all(keys.filter(key => key !== CACHE).map(key => caches.delete(key))))
       .then(() => self.clients.claim())
   );
 });
 
-self.addEventListener('fetch', e => {
-  const req = e.request;
-  if (req.method !== 'GET') return;
-  const url = new URL(req.url);
+self.addEventListener('fetch', event => {
+  const request = event.request;
+  if (request.method !== 'GET') return;
+  const url = new URL(request.url);
 
-  // Let the music file stream directly (large, and it uses range requests)
+  // Stream large audio files directly; they use range requests.
   if (url.pathname.toLowerCase().endsWith('.mp3')) return;
 
   if (url.origin === self.location.origin) {
-    // Same-origin app files: cache first, then network
-    e.respondWith(
-      caches.match(req).then(cached => cached || fetch(req).then(res => {
-        if (res.ok) caches.open(CACHE).then(c => c.put(req, res.clone()));
-        return res;
+    event.respondWith(
+      caches.match(request).then(cached => cached || fetch(request).then(response => {
+        if (response.ok) {
+          const copy = response.clone();
+          caches.open(CACHE).then(cache => cache.put(request, copy));
+        }
+        return response;
       }))
     );
-  } else {
-    // Cross-origin (Three.js from CDN): serve cached copy, refresh in background
-    e.respondWith(
-      caches.open(CACHE).then(c => c.match(req).then(cached => {
-        const net = fetch(req).then(res => { c.put(req, res.clone()); return res; }).catch(() => cached);
-        return cached || net;
-      }))
-    );
+    return;
   }
+
+  // Cache CDN assets when available, but don't let an offline CDN failure
+  // break the locally cached application shell.
+  event.respondWith(
+    caches.open(CACHE).then(async cache => {
+      const cached = await cache.match(request);
+      try {
+        const response = await fetch(request);
+        if (response.ok) cache.put(request, response.clone());
+        return response;
+      } catch (error) {
+        if (cached) return cached;
+        throw error;
+      }
+    })
+  );
 });
