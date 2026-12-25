@@ -4,7 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Santa's Christmas Dash</title>
-<meta name="claude:search" content="A three-lane endless runner where Santa flies a sleigh over a snowy Christmas village. Change lanes to dodge tall pillars, jump over ice gates that span every lane, and drag gifts from the sleigh to throw them at houses. Three hearts, combos, and a best score. Plays in a browser on desktop or phone.">
+<meta name="claude:search" content="A three-lane endless runner where Santa flies a sleigh over a snowy Christmas village. Change lanes to dodge tall pillars, jump over ice gates that span every lane, and drag gifts from the sleigh to throw them at houses. Three hearts, combos, a best score and a online leaderboard. Plays in a browser on desktop or phone.">
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#ff3b3b">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Santa Dash">
+<link rel="icon" href="./icon-192.png" sizes="192x192" type="image/png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
 <style>
 :root{
   --ink:#0b0b0b;--paper:#f4f0e4;--red:#ff3b3b;--yel:#ffe14d;--grn:#35d07f;--blu:#5ac8ff;--white:#ffffff;
@@ -19,6 +26,8 @@ html,body{margin:0;height:100%;overflow:hidden;background:#0b1d3a;font-family:"H
 #hud{position:fixed;top:calc(env(safe-area-inset-top,0px) + 10px);left:12px;right:12px;display:flex;justify-content:space-between;align-items:center;font-weight:900;font-size:18px;text-transform:uppercase;pointer-events:none}
 #score,#dist{background:var(--white);color:var(--ink);border:3px solid var(--ink);box-shadow:4px 4px 0 var(--ink);padding:4px 10px}
 #hearts{background:var(--red);color:#fff;border:3px solid var(--ink);box-shadow:4px 4px 0 var(--ink);padding:4px 10px;font-size:20px;letter-spacing:2px}
+#mid{display:flex;gap:8px;align-items:center}
+#energy{background:var(--yel);color:var(--ink);border:3px solid var(--ink);box-shadow:4px 4px 0 var(--ink);padding:4px 10px;font-size:16px}
 #right{display:flex;gap:10px;align-items:center}
 #pause{pointer-events:auto;background:var(--yel);border:3px solid var(--ink);box-shadow:3px 3px 0 var(--ink);color:var(--ink);width:44px;height:38px;font-weight:900;font-size:16px;cursor:pointer}
 #combo{position:fixed;top:28%;left:0;right:0;text-align:center;font-size:34px;font-weight:900;text-transform:uppercase;color:var(--yel);text-shadow:4px 4px 0 var(--ink);pointer-events:none}
@@ -40,9 +49,9 @@ html,body{margin:0;height:100%;overflow:hidden;background:#0b1d3a;font-family:"H
 }
 .hidden{display:none!important}
 
-/* Home screen: left-aligned editorial layout */
+/* Home / leaderboard: left-aligned editorial layout */
 .menu{justify-content:flex-start;align-items:center;text-align:left;overflow:auto;-webkit-overflow-scrolling:touch}
-.sheet{width:100%;max-width:620px;margin:auto 0;display:flex;flex-direction:column;gap:24px;padding:12px 0}
+.sheet{width:100%;max-width:620px;margin:auto 0;display:flex;flex-direction:column;gap:22px;padding:12px 0}
 .meta{display:flex;justify-content:space-between;border-bottom:4px solid var(--ink);padding-bottom:8px;font-size:12px;font-weight:900;letter-spacing:.14em;text-transform:uppercase}
 h1{margin:0;font-size:clamp(50px,14vw,124px);line-height:.86;letter-spacing:-.045em;text-transform:uppercase;font-weight:900;color:var(--ink)}
 h1 .hl{background:var(--red);color:var(--white);padding:0 .08em;box-decoration-break:clone;-webkit-box-decoration-break:clone}
@@ -50,6 +59,11 @@ h1 .hl{background:var(--red);color:var(--white);padding:0 .08em;box-decoration-b
 .actions{display:flex;flex-direction:column;gap:14px}
 .row{display:grid;grid-template-columns:1fr 1fr;gap:14px}
 .badge{align-self:flex-start;border:3px solid var(--ink);background:var(--yel);padding:6px 12px;font-weight:900;font-size:14px;text-transform:uppercase;box-shadow:4px 4px 0 var(--ink)}
+.lbl{font-size:12px;font-weight:900;letter-spacing:.14em;text-transform:uppercase}
+.field{width:100%;font:inherit;font-size:18px;font-weight:900;text-transform:uppercase;letter-spacing:.02em;padding:14px 16px;border:4px solid var(--ink);border-radius:0;background:var(--white);color:var(--ink);box-shadow:6px 6px 0 var(--ink);outline:none}
+.field:focus{outline:4px solid var(--blu);outline-offset:4px}
+.field::placeholder{color:rgba(0,0,0,.4)}
+.field.bad{outline:4px solid var(--red);outline-offset:4px}
 
 /* Neo-brutalist buttons */
 .btn{
@@ -68,17 +82,42 @@ h1 .hl{background:var(--red);color:var(--white);padding:0 .08em;box-decoration-b
 .btn.y{background:var(--yel)}
 .btn.g{background:var(--grn)}
 .btn.b{background:var(--blu)}
+.btn.sm{min-width:0;padding:10px 16px;font-size:15px;box-shadow:4px 4px 0 var(--ink)}
 .btn.wide{width:100%}
+.btn.tab{min-width:0;width:100%}
+.btn.tab[aria-pressed="true"]{background:var(--ink);color:var(--white)}
+.ov .wide{max-width:320px}
+.menu .wide,.menu .btn.wide{max-width:none}
+
+.btn.k{background:var(--ink);color:var(--white)}
+
+/* Messages and states */
+.msg{font-size:15px;font-weight:700;line-height:1.35;border:3px solid var(--ink);padding:10px 12px;background:var(--white);box-shadow:4px 4px 0 var(--ink);text-align:left;width:100%}
+.msg.ok{background:var(--grn)}
+.msg.err{background:var(--red);color:#fff}
+.msg.load{background:var(--blu)}
+.state{padding:18px 0;font-weight:800;font-size:18px;text-align:left;display:flex;flex-direction:column;align-items:flex-start;gap:12px}
 
 /* Pause / game over */
 .ov h1{font-size:clamp(48px,12vw,96px)}
-.stat{font-size:20px;line-height:1.6;font-weight:700;background:var(--white);border:4px solid var(--ink);box-shadow:8px 8px 0 var(--ink);padding:14px 20px;text-align:left}
+.stat{font-size:20px;line-height:1.6;font-weight:700;background:var(--white);border:4px solid var(--ink);box-shadow:8px 8px 0 var(--ink);padding:14px 20px;text-align:left;width:100%}
+
+/* Leaderboard */
+.tabs{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.lb-head,.lb-row{display:grid;grid-template-columns:64px 1fr auto;gap:12px;align-items:center}
+.lb-head{font-size:12px;font-weight:900;letter-spacing:.14em;text-transform:uppercase;border-bottom:4px solid var(--ink);padding-bottom:6px}
+.lb{display:flex;flex-direction:column;gap:10px}
+.lb-row{padding:12px 14px;border:3px solid var(--ink);background:var(--white);box-shadow:4px 4px 0 var(--ink);font-weight:800}
+.lb-row.me{background:var(--yel)}
+.lb-row .rk,.lb-row .sc{font-weight:900;font-size:20px}
+.lb-row .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 
 /* Controls panel */
 .rows{width:100%;max-width:620px;margin:0;border-top:4px solid var(--ink);text-align:left}
 .rows div{display:grid;grid-template-columns:170px 1fr;gap:16px;padding:14px 0;border-bottom:3px solid var(--ink);align-items:baseline}
 .rows dt{font-weight:900;text-transform:uppercase;font-size:16px;letter-spacing:.02em}
 .rows dd{margin:0;font-size:16px;font-weight:500;line-height:1.4}
+
 @media (max-width:480px){
   .row{grid-template-columns:1fr}
   .rows div{grid-template-columns:1fr;gap:4px}
@@ -91,46 +130,71 @@ h1 .hl{background:var(--red);color:var(--white);padding:0 .08em;box-decoration-b
 
 <div id="hud" class="hidden">
   <span id="score"></span>
-  <span id="hearts"></span>
+  <span id="mid"><span id="hearts"></span><span id="energy"></span></span>
   <span id="right"><span id="dist"></span><button id="pause" aria-label="Pause">II</button></span>
 </div>
 <div id="combo"></div>
 <div id="note"></div>
 <div id="inv" class="hidden"></div>
 
+<audio id="bgm" src="GABRAYALINTE%20DARSHANA%20CHRISTMAS%20CAROL%202023.mp3" loop preload="auto"></audio>
+
 <!-- Home -->
 <div id="menu" class="ov menu">
   <div class="sheet">
     <div class="meta"><span>Issue 01</span><span>Winter Edition</span></div>
     <h1>Santa's<br>Christmas<br><span class="hl">Dash</span></h1>
-    <p class="brief">Santa is late. Fly the sleigh down the village street, switch lanes to dodge the pillars, jump the ice gates, and drag gifts from the tray onto the houses. Chain deliveries for multipliers. You have three hearts. Go as far as you can.</p>
     <div class="actions">
+      <label class="lbl" for="name">Your name (required)</label>
+      <input id="name" class="field" maxlength="16" autocomplete="off" placeholder="YOUR NAME">
+      <div class="msg err hidden" id="nameMsg">Enter your name to start playing.</div>
       <button class="btn big" id="play">Play</button>
       <div class="row">
         <button class="btn y mus wide" id="musicBtn">Music: On</button>
         <button class="btn b ctrlOpen wide">Controls</button>
       </div>
+      <button class="btn g wide" id="openBoard">Leaderboard</button>
+      <button class="btn k wide" id="installBtn" type="button">Install app</button>\n      <div class="msg hidden" id="installMsg" role="status" aria-live="polite"></div>
     </div>
     <div class="badge" id="best"></div>
+  </div>
+</div>
+
+<!-- Leaderboard -->
+<div id="board" class="ov menu hidden">
+  <div class="sheet">
+    <div class="meta"><span>Leaderboard</span><span>Top 20</span></div>
+    <h1>Top<br><span class="hl">Scores</span></h1>
+    <div class="tabs">
+      <button class="btn tab" data-period="all_time" aria-pressed="true">All-time</button>
+      <button class="btn tab" data-period="daily" aria-pressed="false">Daily</button>
+    </div>
+    <div class="badge hidden" id="myRank"></div>
+    <div class="lb-head"><span>Rank</span><span>Name</span><span>Score</span></div>
+    <div id="lbList" class="lb"></div>
+    <button class="btn wide" id="boardBack">Back</button>
   </div>
 </div>
 
 <!-- Pause -->
 <div id="pmenu" class="ov hidden">
   <h1>Paused</h1>
-  <button class="btn wide" id="resume" style="max-width:320px">Resume</button>
-  <button class="btn g wide" id="restart" style="max-width:320px">Restart</button>
-  <button class="btn y mus wide" style="max-width:320px">Music: On</button>
-  <button class="btn b ctrlOpen wide" style="max-width:320px">Controls</button>
-  <button class="btn wide" id="tomenu" style="max-width:320px">Main Menu</button>
+  <button class="btn wide" id="resume">Resume</button>
+  <button class="btn g wide" id="restart">Restart</button>
+  <button class="btn y mus wide">Music: On</button>
+  <button class="btn b ctrlOpen wide">Controls</button>
+  <button class="btn wide" id="tomenu">Main Menu</button>
 </div>
 
 <!-- Game over -->
 <div id="over" class="ov hidden">
   <h1>Game<br>Over</h1>
   <div class="stat" id="stats"></div>
-  <button class="btn wide" id="again" style="max-width:320px">Play Again</button>
-  <button class="btn y wide" id="tomenu2" style="max-width:320px">Main Menu</button>
+  <div class="msg hidden" id="saveMsg"></div>
+  <button class="btn sm hidden" id="retrySave">Retry save</button>
+  <button class="btn wide" id="again">Play Again</button>
+  <button class="btn g wide" id="overBoard">Leaderboard</button>
+  <button class="btn y wide" id="tomenu2">Main Menu</button>
 </div>
 
 <!-- Controls -->
@@ -141,16 +205,89 @@ h1 .hl{background:var(--red);color:var(--white);padding:0 .08em;box-decoration-b
     <div><dt>Jump</dt><dd>W, Space or ↑. On touch, swipe up. Jumping clears ice gates, not pillars.</dd></div>
     <div><dt>Throw gift</dt><dd>Drag a gift from the bottom tray and release it over a house.</dd></div>
     <div><dt>Pause</dt><dd>P or Esc, or tap II.</dd></div>
-    <div><dt>Hearts</dt><dd>Pillars and gates cost one heart. Missed houses cost nothing, but reset your combo.</dd></div>
+    <div><dt>Hearts</dt><dd>Pillars and gates cost one heart. Each gift delivered gives 1 energy, and every 2 energy restores one heart, up to 3. Missed houses reset your combo.</dd></div>
   </dl>
-  <button class="btn y" id="ctrlClose" style="max-width:320px">Back</button>
+  <button class="btn y wide" id="ctrlClose">Back</button>
 </div>
-
-<audio id="bgm" src="GABRAYALINTE%20DARSHANA%20CHRISTMAS%20CAROL%202023.mp3" loop preload="auto"></audio>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
+/* ==========================================================
+   BACKEND CONFIG
+   Paste the PUBLIC anon key here (never the service-role key).
+   ========================================================== */
+const SANTA_API={
+  base:'https://fssdysojtxiakkpiiert.supabase.co/functions/v1/santa-api',
+  anonKey:'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImZzc2R5c29qdHhpYWtrcGlpZXJ0Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTgxNzY4OTMsImV4cCI6MjExMzc1Mjg5M30.0l4WDzz9pxRm7tRhEOvpTkH3-SJkYtFOJ2gzigBveAM'
+};
+
+/* ==========================================================
+   CENTRALIZED API SERVICE
+   ========================================================== */
+const API={
+  get ready(){return !SANTA_API.anonKey.startsWith('PASTE_');},
+  async req(path,opts={}){
+    if(!this.ready)throw new Error('backend key not configured');
+    const ctrl=new AbortController();
+    const timer=setTimeout(()=>ctrl.abort(),10000);
+    try{
+      const res=await fetch(SANTA_API.base+path,{
+        method:opts.method||'GET',
+        headers:{'Content-Type':'application/json','apikey':SANTA_API.anonKey,'Authorization':'Bearer '+SANTA_API.anonKey},
+        body:opts.body?JSON.stringify(opts.body):undefined,
+        signal:ctrl.signal
+      });
+      let data=null;try{data=await res.json();}catch(e){}
+      if(!res.ok)throw new Error((data&&(data.error||data.message))||('server error '+res.status));
+      return data;
+    }catch(e){
+      if(e.name==='AbortError')throw new Error('request timed out');
+      throw e;
+    }finally{clearTimeout(timer);}
+  },
+  async registerPlayer(name){const d=await this.req('/players',{method:'POST',body:{display_name:name}});return d.player;},
+  async submitScore(playerId,score){return this.req('/scores',{method:'POST',body:{player_id:playerId,score:score}});},
+  async leaderboard(period){return normalizeBoard(await this.req('/leaderboard?period='+period));},
+  async playerRank(id){return normalizeRank(await this.req('/players/'+encodeURIComponent(id)+'/rank'));}
+};
+function normalizeBoard(d){
+  const arr=Array.isArray(d)?d:(d.entries||d.leaderboard||d.items||d.data||[]);
+  return arr.map((e,i)=>({
+    rank:e.rank??(i+1),
+    name:e.display_name??e.name??(e.player&&e.player.display_name)??'Player',
+    score:e.score??e.best_score??0,
+    id:e.player_id??e.id??(e.player&&e.player.id)??null
+  }));
+}
+function normalizeRank(d){
+  const o=(d.player&&typeof d.player==='object')?{...d,...d.player}:d;
+  return{rank:o.rank??null,best:o.personal_best??o.best_score??o.best??null};
+}
+
+/* Player persistence (survives reloads) */
+const getPlayer=()=>{try{return JSON.parse(localStorage.getItem('sxd-player'))||null;}catch(e){return null;}};
+const setPlayer=p=>{try{localStorage.setItem('sxd-player',JSON.stringify(p));}catch(e){}};
+const getName=()=>$('name').value.trim().slice(0,16);
+let playerPromise=null,myRank=null,pendingScore=0,boardSeq=0,boardPeriod='all_time';
+
+// Registers the player once and reuses the saved ID afterwards
+function ensurePlayer(){
+  const p=getPlayer();
+  if(p&&p.id)return Promise.resolve(p);
+  if(!getName())return Promise.reject(new Error('enter your name first'));
+  if(!playerPromise){
+    playerPromise=API.registerPlayer(getName())
+      .then(pl=>{setPlayer(pl);return pl;})
+      .finally(()=>{playerPromise=null;});
+  }
+  return playerPromise;
+}
+
+/* ==========================================================
+   GAME (mechanics unchanged)
+   ========================================================== */
 const LANES=[-3.4,0,3.4],Y0=5,G=22,TF=1.1,JUMP_V=11,GROUND=new THREE.Plane(new THREE.Vector3(0,1,0),0);
+const MAX_HEARTS=3,ENERGY_PER_GIFT=1,ENERGY_PER_HEART=2;
 const $=id=>document.getElementById(id);
 const rnd=n=>Math.floor(Math.random()*n);
 const hex=c=>'#'+c.toString(16).padStart(6,'0');
@@ -256,7 +393,7 @@ aimLine.frustumCulled=false;aimLine.visible=false;scene.add(aimLine);
 function showAim(a){const v=flightVel(a);for(let i=0;i<=20;i++){const t=i/20*TF;lp[i*3]=sleighX+v.x*t;lp[i*3+1]=(Y0-1)+v.y*t-0.5*G*t*t;lp[i*3+2]=v.z*t;}lineGeo.attributes.position.needsUpdate=true;aimLine.visible=true;}
 
 // Game state
-let runTime=0,state='menu',score=0,hearts=3,combo=0,delivered=0,dist=0,speed=14,lane=1,sleighX=0,jy=0,jvy=0,invT=0,shake=0,spawnT=0,musicOn=true,best=0,camX=0,noteT=0,AC=null,last=performance.now();
+let runTime=0,state='menu',score=0,hearts=3,energy=0,combo=0,delivered=0,dist=0,speed=14,lane=1,sleighX=0,jy=0,jvy=0,invT=0,shake=0,spawnT=0,musicOn=true,best=0,camX=0,noteT=0,AC=null,last=performance.now();
 try{best=+localStorage.getItem('sxd-best')||0;}catch(e){}
 const FLY=[];let drag=null,sw=null;
 
@@ -271,8 +408,19 @@ function throwGift(i,a){
   FLY.push({g:grp,v:flightVel(a),life:0});sfx(520,0.08,'triangle');
 }
 function note(t,c){const n=$('note');n.textContent=t;n.style.color=c;n.style.opacity=1;clearTimeout(noteT);noteT=setTimeout(()=>n.style.opacity=0,900);}
-function deliver(hit,x,z){combo++;const m=Math.min(combo,5);let pts=100;if(Math.abs(hit.x-x)<0.9&&Math.abs(hit.z-z)<0.9)pts+=50;if(hit.gold)pts+=250;score+=pts*m;delivered++;note('+'+pts*m+(m>1?' x'+m:''),'#ffd34d');sparkle(x,1,z);sfx(880,0.15,'sine');}
+function deliver(hit,x,z){combo++;const m=Math.min(combo,5);let pts=100;if(Math.abs(hit.x-x)<0.9&&Math.abs(hit.z-z)<0.9)pts+=50;if(hit.gold)pts+=250;score+=pts*m;delivered++;note('+'+pts*m+(m>1?' x'+m:''),'#ffd34d');sparkle(x,1,z);sfx(880,0.15,'sine');gainEnergy(ENERGY_PER_GIFT);}
 function land(x,z){let hit=null;for(const h of HOUSES){if(Math.abs(h.x-x)<3&&Math.abs(h.z-z)<3){hit=h;break;}}if(hit)deliver(hit,x,z);else{combo=0;note('Missed!','#ff8a8a');sfx(180,0.12,'sawtooth');}}
+// Every ENERGY_PER_HEART energy restores one heart, up to MAX_HEARTS.
+// While hearts are full, energy is not stored.
+function gainEnergy(n){
+  if(hearts>=MAX_HEARTS){energy=0;return;}
+  energy+=n;
+  while(energy>=ENERGY_PER_HEART&&hearts<MAX_HEARTS){
+    energy-=ENERGY_PER_HEART;hearts++;
+    note('+1 HEART','#ff6b81');sfx(990,0.15,'sine');
+  }
+  if(hearts>=MAX_HEARTS)energy=0;
+}
 function hurt(){hearts--;invT=1.5;shake=0.6;note('Ouch!','#ff6b81');sfx(120,0.25,'square');if(hearts<=0)endGame();}
 function changeLane(d){if(state==='playing')lane=Math.max(0,Math.min(2,lane+d));}
 function moveWorld(dt,sp){
@@ -324,7 +472,8 @@ function step(dt){
 }
 function hudUpdate(){
   $('score').textContent='Score '+score;
-  $('hearts').textContent='♥'.repeat(Math.max(0,hearts))+'♡'.repeat(Math.max(0,3-hearts));
+  $('hearts').textContent='♥'.repeat(Math.max(0,hearts))+'♡'.repeat(Math.max(0,MAX_HEARTS-hearts));
+  $('energy').textContent=hearts>=MAX_HEARTS?'HEARTS FULL':'ENERGY '+energy+'/'+ENERGY_PER_HEART;
   $('dist').textContent=Math.floor(dist)+' m';
   $('combo').textContent=combo>=2?'Combo x'+Math.min(combo,5)+'!':'';
 }
@@ -339,24 +488,123 @@ function endGame(){
   try{localStorage.setItem('sxd-best',best);}catch(e){}
   $('stats').innerHTML=`Final score: ${score}<br>Gifts delivered: ${delivered}<br>Distance: ${Math.floor(dist)} m<br>Best score: ${best}`;
   sync();
+  pendingScore=score;
+  submitScore();
 }
 function startGame(){
   ensureAudio();if(musicOn)startMusic();
   $('ctrl').classList.add('hidden');
-  state='playing';score=0;hearts=3;combo=0;delivered=0;dist=0;runTime=0;speed=9;lane=1;sleighX=LANES[1];jy=0;jvy=0;invT=0;shake=0;spawnT=0.8;
+  $('board').classList.add('hidden');
+  setSaveMsg('');
+  state='playing';score=0;hearts=MAX_HEARTS;energy=0;combo=0;delivered=0;dist=0;runTime=0;speed=9;lane=1;sleighX=LANES[1];jy=0;jvy=0;invT=0;shake=0;spawnT=0.8;
   OBS.forEach(o=>{o.on=false;o.g.visible=false;});
   FLY.forEach(f=>scene.remove(f.g));FLY.length=0;
   HOUSES.forEach((h,i)=>placeHouse(h,-35-i*19));
   slots=Array.from({length:6},randGift);renderInv();sync();
 }
 function togglePause(){if(state==='playing'){state='paused';sync();}else if(state==='paused'){state='playing';sync();}}
-function toMenu(){state='menu';$('best').textContent='Best: '+best;sync();}
+function toMenu(){state='menu';sync();refreshHome();}
 
-// Controls panel
+/* ==========================================================
+   SCORE SUBMISSION + HOME RANK
+   ========================================================== */
+function setSaveMsg(text,type){
+  const m=$('saveMsg');
+  if(!text){m.classList.add('hidden');$('retrySave').classList.add('hidden');return;}
+  m.className='msg '+type;m.textContent=text;
+}
+async function submitScore(){
+  $('retrySave').classList.add('hidden');
+  if(!API.ready){setSaveMsg('Score not saved: backend key is not configured.','err');return;}
+  setSaveMsg('Saving score…','load');
+  try{
+    const p=await ensurePlayer();
+    await API.submitScore(p.id,pendingScore);
+    setSaveMsg('Score saved to the leaderboard.','ok');
+    refreshHome();
+  }catch(e){
+    setSaveMsg("Couldn't save score: "+e.message,'err');
+    $('retrySave').classList.remove('hidden');
+  }
+}
+async function refreshHome(){
+  $('best').textContent='Best: '+best;
+  const p=getPlayer();
+  if(!p||!API.ready)return;
+  try{
+    myRank=await API.playerRank(p.id);
+    const pb=Math.max(best,myRank.best??0);
+    $('best').textContent=(myRank.rank?'Rank #'+myRank.rank+'  ·  ':'')+'Best: '+pb;
+  }catch(e){/* keep local best if the server is unreachable */}
+}
+
+/* ==========================================================
+   LEADERBOARD (loading / empty / error states)
+   ========================================================== */
+function openBoard(){
+  $('menu').classList.add('hidden');$('over').classList.add('hidden');
+  $('board').classList.remove('hidden');
+  loadBoard(boardPeriod);
+}
+function closeBoard(){$('board').classList.add('hidden');sync();}
+function listState(text,type,retry){
+  const list=$('lbList');list.innerHTML='';
+  const d=document.createElement('div');d.className='state';
+  const t=document.createElement('span');t.textContent=text;d.appendChild(t);
+  if(retry){
+    const b=document.createElement('button');b.className='btn sm';b.textContent='Try again';
+    b.onclick=()=>loadBoard(boardPeriod);d.appendChild(b);
+  }
+  list.appendChild(d);
+}
+async function loadBoard(period){
+  boardPeriod=period;
+  document.querySelectorAll('.tab').forEach(b=>b.setAttribute('aria-pressed',b.dataset.period===period));
+  const seq=++boardSeq;
+  const p=getPlayer();
+  $('myRank').classList.add('hidden');
+  if(!API.ready){listState('Leaderboard unavailable: backend key is not configured.','err',false);return;}
+  listState('Loading scores…','load',false);
+  try{
+    const rows=await API.leaderboard(period);
+    if(seq!==boardSeq)return;
+    if(!rows.length){listState('No scores yet. Be the first to finish a run.','',false);}
+    else{
+      const list=$('lbList');list.innerHTML='';
+      rows.forEach(r=>{
+        const me=!!(p&&r.id&&r.id===p.id);
+        const row=document.createElement('div');row.className='lb-row'+(me?' me':'');
+        const rk=document.createElement('span');rk.className='rk';rk.textContent='#'+r.rank;
+        const nm=document.createElement('span');nm.className='nm';nm.textContent=r.name+(me?' (you)':'');
+        const sc=document.createElement('span');sc.className='sc';sc.textContent=r.score;
+        row.append(rk,nm,sc);list.appendChild(row);
+      });
+    }
+    if(p&&API.ready){
+      try{
+        const mr=await API.playerRank(p.id);
+        if(seq!==boardSeq)return;
+        if(mr.rank){
+          $('myRank').textContent='You: #'+mr.rank+'  ·  Personal best: '+(mr.best??best);
+          $('myRank').classList.remove('hidden');
+        }
+      }catch(e){/* rank is optional */}
+    }
+  }catch(e){
+    if(seq!==boardSeq)return;
+    listState("Couldn't load the leaderboard. "+e.message,'err',true);
+  }
+}
+
+/* ==========================================================
+   CONTROLS PANEL
+   ========================================================== */
 function openCtrl(){$('ctrl').classList.remove('hidden');}
 function closeCtrl(){$('ctrl').classList.add('hidden');}
 
-// Audio: sound effects plus a looping background melody (Music toggle)
+/* ==========================================================
+   AUDIO: sound effects plus the looping carol (Music toggle)
+   ========================================================== */
 function ensureAudio(){
   if(!AC){try{AC=new(window.AudioContext||window.webkitAudioContext)();}catch(e){}}
   if(AC&&AC.state==='suspended')AC.resume();
@@ -365,7 +613,6 @@ function sfx(f,d,type){if(!AC)return;const o=AC.createOscillator(),g=AC.createGa
 
 const bgm=$('bgm');
 bgm.volume=0.5;
-// Looping background track (the audio element has the loop attribute, so it repeats forever)
 function startMusic(){if(!musicOn)return;bgm.play().catch(()=>{});}
 function stopMusic(){bgm.pause();}
 function updateMusicLabels(){document.querySelectorAll('.mus').forEach(b=>b.textContent='Music: '+(musicOn?'On':'Off'));}
@@ -374,7 +621,10 @@ function toggleMusic(){
   if(musicOn){ensureAudio();startMusic();}else stopMusic();
 }
 
-// Input: gift drag from inventory (DOM, so it never triggers lane changes or jumps)
+/* ==========================================================
+   INPUT
+   ========================================================== */
+// Gift drag from inventory (DOM, so it never triggers lane changes or jumps)
 $('inv').addEventListener('pointerdown',e=>{
   const d=e.target.closest('.gift');if(!d||state!=='playing')return;
   e.preventDefault();const gh=d.cloneNode();gh.id='ghost';document.body.appendChild(gh);drag={i:+d.dataset.i,gh};
@@ -393,7 +643,7 @@ function endDrag(e){
 addEventListener('pointerup',endDrag);
 addEventListener('pointercancel',endDrag);
 
-// Input: swipe on the sky. Left/right changes lane, up jumps.
+// Swipe on the sky: left/right changes lane, up jumps
 const cv=$('c');
 cv.addEventListener('pointerdown',e=>{sw={x:e.clientX,y:e.clientY};});
 cv.addEventListener('pointerup',e=>{
@@ -404,23 +654,119 @@ cv.addEventListener('pointerup',e=>{
   sw=null;
 });
 addEventListener('keydown',e=>{
+  if(e.target.tagName==='INPUT')return;   // typing a name must not move the sleigh
+  if(e.code==='Escape'&&!$('board').classList.contains('hidden')){closeBoard();return;}
   if(e.code==='Escape'&&!$('ctrl').classList.contains('hidden')){closeCtrl();return;}
   if(e.code==='ArrowLeft'||e.code==='KeyA')changeLane(-1);
   else if(e.code==='ArrowRight'||e.code==='KeyD')changeLane(1);
   else if(e.code==='Space'||e.code==='ArrowUp'||e.code==='KeyW'){if(state==='playing'){e.preventDefault();jump();}}
   else if((e.code==='Escape'||e.code==='KeyP')&&(state==='playing'||state==='paused'))togglePause();
 });
-// Block page scrolling during play, but let overlays (home, controls) scroll on small screens
+// Block page scrolling during play, but let overlays scroll on small screens
 document.addEventListener('touchmove',e=>{if(!e.target.closest||!e.target.closest('.ov'))e.preventDefault();},{passive:false});
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&state==='playing')togglePause();});
 
-$('play').onclick=startGame;$('again').onclick=startGame;$('restart').onclick=startGame;
+function requireName(){
+  if(getName())return true;
+  $('nameMsg').classList.remove('hidden');
+  $('name').classList.add('bad');
+  $('name').focus();
+  return false;
+}
+$('play').onclick=()=>{
+  if(!requireName())return;
+  if(!getPlayer())ensurePlayer().catch(()=>{});
+  startGame();
+};
+$('again').onclick=startGame;$('restart').onclick=startGame;
 $('resume').onclick=togglePause;
 $('pause').onclick=()=>{togglePause();$('pause').blur();};
 $('tomenu').onclick=toMenu;$('tomenu2').onclick=toMenu;
+$('openBoard').onclick=openBoard;$('overBoard').onclick=openBoard;
+$('boardBack').onclick=closeBoard;
+$('retrySave').onclick=submitScore;
+document.querySelectorAll('.tab').forEach(b=>b.onclick=()=>loadBoard(b.dataset.period));
 document.querySelectorAll('.mus').forEach(b=>b.onclick=toggleMusic);
 document.querySelectorAll('.ctrlOpen').forEach(b=>b.onclick=openCtrl);
 $('ctrlClose').onclick=closeCtrl;
+
+// Remember the typed name
+try{$('name').value=localStorage.getItem('sxd-name')||'';}catch(e){}
+$('name').addEventListener('input',()=>{
+  try{localStorage.setItem('sxd-name',$('name').value);}catch(e){}
+  if(getName()){$('nameMsg').classList.add('hidden');$('name').classList.remove('bad');}
+});
+
+/* ==========================================================
+   PWA: install prompt + service-worker registration
+   ========================================================== */
+const INSTALL_KEY='sxd-installed';
+let deferredInstall=null;
+function isInstalled(){
+  if(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)return true;
+  if(navigator.standalone===true)return true;
+  try{if(localStorage.getItem(INSTALL_KEY)==='1')return true;}catch(e){}
+  return false;
+}
+function updateInstallBtn(){
+  const btn=$('installBtn');
+  if(!btn)return;
+  const installed=isInstalled();
+  btn.classList.toggle('hidden',installed);
+  btn.textContent=deferredInstall?'Install app':'How to install';
+}
+function showInstallHelp(message){
+  const box=$('installMsg');
+  if(!box)return;
+  box.textContent=message;
+  box.classList.remove('hidden');
+  box.classList.add('load');
+}
+addEventListener('beforeinstallprompt',e=>{
+  e.preventDefault();
+  if(isInstalled())return;
+  deferredInstall=e;
+  updateInstallBtn();
+});
+addEventListener('appinstalled',()=>{
+  try{localStorage.setItem(INSTALL_KEY,'1');}catch(e){}
+  deferredInstall=null;
+  updateInstallBtn();
+  const box=$('installMsg');
+  if(box){box.textContent='Santa Dash installed successfully.';box.classList.remove('hidden','load');box.classList.add('ok');}
+});
+$('installBtn').onclick=async()=>{
+  if(isInstalled())return;
+  if(!deferredInstall){
+    showInstallHelp('To install Santa Dash, open your browser menu and choose “Install app” or “Add to Home Screen”. On iPhone/iPad, use Share → Add to Home Screen. Make sure you are visiting the game over HTTPS.');
+    return;
+  }
+  const ev=deferredInstall;
+  deferredInstall=null;
+  updateInstallBtn();
+  try{
+    await ev.prompt();
+    const choice=await ev.userChoice;
+    if(choice&&choice.outcome==='accepted')showInstallHelp('Installing Santa Dash…');
+    else showInstallHelp('Installation was cancelled. You can install it later from this button.');
+  }catch(error){
+    showInstallHelp('The install prompt is unavailable. Use your browser menu to install or add Santa Dash to your home screen.');
+  }
+};
+if('serviceWorker' in navigator){
+  addEventListener('load',async()=>{
+    if(!window.isSecureContext){
+      showInstallHelp('PWA installation and offline support require HTTPS or localhost.');
+      return;
+    }
+    try{
+      await navigator.serviceWorker.register('./sw.js',{scope:'./'});
+    }catch(error){
+      console.error('Santa Dash service worker registration failed:',error);
+      showInstallHelp('Offline support could not start. Reload the page while connected to the internet.');
+    }
+  });
+}
 
 // Main loop
 function frame(now){
@@ -435,6 +781,7 @@ function frame(now){
   requestAnimationFrame(frame);
 }
 updateMusicLabels();
+updateInstallBtn();
 toMenu();
 requestAnimationFrame(frame);
 </script>
