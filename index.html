@@ -152,7 +152,7 @@ h1 .hl{background:var(--red);color:var(--white);padding:0 .08em;box-decoration-b
         <button class="btn b ctrlOpen wide">Controls</button>
       </div>
       <button class="btn g wide" id="openBoard">Leaderboard</button>
-      <button class="btn k wide hidden" id="installBtn">Install app</button>
+      <button class="btn k wide" id="installBtn" type="button">Install app</button>\n      <div class="msg hidden" id="installMsg" role="status" aria-live="polite"></div>
     </div>
     <div class="badge" id="best"></div>
   </div>
@@ -216,7 +216,7 @@ h1 .hl{background:var(--red);color:var(--white);padding:0 .08em;box-decoration-b
    ========================================================== */
 const SANTA_API={
   base:'https://fssdysojtxiakkpiiert.supabase.co/functions/v1/santa-api',
-  anonKey:'PASTE_SUPABASE_ANON_KEY_HERE'
+  anonKey:'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImZzc2R5c29qdHhpYWtrcGlpZXJ0Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTgxNzY4OTMsImV4cCI6MjExMzc1Mjg5M30.0l4WDzz9pxRm7tRhEOvpTkH3-SJkYtFOJ2gzigBveAM'
 };
 
 /* ==========================================================
@@ -683,7 +683,7 @@ $('name').addEventListener('input',()=>{
 });
 
 /* ==========================================================
-   PWA: install button (only when installable and not installed)
+   PWA: install prompt + service-worker registration
    ========================================================== */
 const INSTALL_KEY='sxd-installed';
 let deferredInstall=null;
@@ -693,24 +693,64 @@ function isInstalled(){
   try{if(localStorage.getItem(INSTALL_KEY)==='1')return true;}catch(e){}
   return false;
 }
-function updateInstallBtn(){$('installBtn').classList.toggle('hidden',!(deferredInstall&&!isInstalled()));}
+function updateInstallBtn(){
+  const btn=$('installBtn');
+  if(!btn)return;
+  const installed=isInstalled();
+  btn.classList.toggle('hidden',installed);
+  btn.textContent=deferredInstall?'Install app':'How to install';
+}
+function showInstallHelp(message){
+  const box=$('installMsg');
+  if(!box)return;
+  box.textContent=message;
+  box.classList.remove('hidden');
+  box.classList.add('load');
+}
 addEventListener('beforeinstallprompt',e=>{
   e.preventDefault();
   if(isInstalled())return;
-  deferredInstall=e;updateInstallBtn();
+  deferredInstall=e;
+  updateInstallBtn();
 });
 addEventListener('appinstalled',()=>{
   try{localStorage.setItem(INSTALL_KEY,'1');}catch(e){}
-  deferredInstall=null;updateInstallBtn();
+  deferredInstall=null;
+  updateInstallBtn();
+  const box=$('installMsg');
+  if(box){box.textContent='Santa Dash installed successfully.';box.classList.remove('hidden','load');box.classList.add('ok');}
 });
 $('installBtn').onclick=async()=>{
-  if(!deferredInstall)return;
-  const ev=deferredInstall;deferredInstall=null;updateInstallBtn();
-  ev.prompt();
-  try{await ev.userChoice;}catch(e){}
+  if(isInstalled())return;
+  if(!deferredInstall){
+    showInstallHelp('To install Santa Dash, open your browser menu and choose “Install app” or “Add to Home Screen”. On iPhone/iPad, use Share → Add to Home Screen. Make sure you are visiting the game over HTTPS.');
+    return;
+  }
+  const ev=deferredInstall;
+  deferredInstall=null;
+  updateInstallBtn();
+  try{
+    await ev.prompt();
+    const choice=await ev.userChoice;
+    if(choice&&choice.outcome==='accepted')showInstallHelp('Installing Santa Dash…');
+    else showInstallHelp('Installation was cancelled. You can install it later from this button.');
+  }catch(error){
+    showInstallHelp('The install prompt is unavailable. Use your browser menu to install or add Santa Dash to your home screen.');
+  }
 };
 if('serviceWorker' in navigator){
-  addEventListener('load',()=>{navigator.serviceWorker.register('sw.js').catch(()=>{});});
+  addEventListener('load',async()=>{
+    if(!window.isSecureContext){
+      showInstallHelp('PWA installation and offline support require HTTPS or localhost.');
+      return;
+    }
+    try{
+      await navigator.serviceWorker.register('./sw.js',{scope:'./'});
+    }catch(error){
+      console.error('Santa Dash service worker registration failed:',error);
+      showInstallHelp('Offline support could not start. Reload the page while connected to the internet.');
+    }
+  });
 }
 
 // Main loop

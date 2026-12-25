@@ -1,9 +1,12 @@
 // Santa Dash service worker. Bump CACHE whenever the app shell changes.
-const CACHE = 'sxd-v2';
+const CACHE = 'sxd-v3';
 const SHELL = [
   './',
   './index.html',
   './manifest.json',
+  './icon-192.png',
+  './icon-512.png',
+  './icon-maskable-512.png',
   './icons/santa-icon.svg'
 ];
 
@@ -18,7 +21,7 @@ self.addEventListener('install', event => {
 self.addEventListener('activate', event => {
   event.waitUntil(
     caches.keys()
-      .then(keys => Promise.all(keys.filter(key => key !== CACHE).map(key => caches.delete(key))))
+      .then(keys => Promise.all(keys.filter(key => key.startsWith('sxd-') && key !== CACHE).map(key => caches.delete(key))))
       .then(() => self.clients.claim())
   );
 });
@@ -28,35 +31,40 @@ self.addEventListener('fetch', event => {
   if (request.method !== 'GET') return;
   const url = new URL(request.url);
 
-  // Stream large audio files directly; they use range requests.
+  // Large audio files use range requests; keep them network-only.
   if (url.pathname.toLowerCase().endsWith('.mp3')) return;
 
   if (url.origin === self.location.origin) {
-    event.respondWith(
-      caches.match(request).then(cached => cached || fetch(request).then(response => {
-        if (response.ok) {
-          const copy = response.clone();
-          caches.open(CACHE).then(cache => cache.put(request, copy));
-        }
-        return response;
-      }))
-    );
+    // Use the cached app shell offline, while refreshing assets in the background.
+    event.respondWith((async () => {
+      const cache = await caches.open(CACHE);
+      const cached = await cache.match(request);
+      if (cached) {
+        event.waitUntil(fetch(request).then(response => {
+          if (response.ok) return cache.put(request, response.clone());
+        }).catch(() => {}));
+        return cached;
+      }
+      const response = await fetch(request);
+      if (response.ok) await cache.put(request, response.clone());
+      return response;
+    })());
     return;
   }
 
-  // Cache CDN assets when available, but don't let an offline CDN failure
-  // break the locally cached application shell.
-  event.respondWith(
-    caches.open(CACHE).then(async cache => {
+  // CDN scripts can be used offline after a successful same-origin-page visit.
+  if (url.origin !== self.location.origin) {
+    event.respondWith((async () => {
+      const cache = await caches.open(CACHE);
       const cached = await cache.match(request);
       try {
         const response = await fetch(request);
-        if (response.ok) cache.put(request, response.clone());
+        if (response.ok && response.type !== 'opaque') await cache.put(request, response.clone());
         return response;
       } catch (error) {
         if (cached) return cached;
         throw error;
       }
-    })
-  );
+    })());
+  }
 });
