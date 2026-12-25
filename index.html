@@ -10,8 +10,8 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Santa Dash">
-<link rel="icon" href="./icons/santa-icon.svg" type="image/svg+xml">
-<link rel="apple-touch-icon" href="./icons/santa-icon.svg">
+<link rel="icon" href="icons/icon-192.png" sizes="192x192" type="image/png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
 <style>
 :root{
   --ink:#0b0b0b;--paper:#f4f0e4;--red:#ff3b3b;--yel:#ffe14d;--grn:#35d07f;--blu:#5ac8ff;--white:#ffffff;
@@ -61,6 +61,7 @@ h1 .hl{background:var(--red);color:var(--white);padding:0 .08em;box-decoration-b
 .field{width:100%;font:inherit;font-size:18px;font-weight:900;text-transform:uppercase;letter-spacing:.02em;padding:14px 16px;border:4px solid var(--ink);border-radius:0;background:var(--white);color:var(--ink);box-shadow:6px 6px 0 var(--ink);outline:none}
 .field:focus{outline:4px solid var(--blu);outline-offset:4px}
 .field::placeholder{color:rgba(0,0,0,.4)}
+.field.bad{outline:4px solid var(--red);outline-offset:4px}
 
 /* Neo-brutalist buttons */
 .btn{
@@ -142,8 +143,9 @@ h1 .hl{background:var(--red);color:var(--white);padding:0 .08em;box-decoration-b
     <div class="meta"><span>Issue 01</span><span>Winter Edition</span></div>
     <h1>Santa's<br>Christmas<br><span class="hl">Dash</span></h1>
     <div class="actions">
-      <label class="lbl" for="name">Your name</label>
-      <input id="name" class="field" maxlength="16" autocomplete="off" placeholder="SANTA">
+      <label class="lbl" for="name">Your name (required)</label>
+      <input id="name" class="field" maxlength="16" autocomplete="off" placeholder="YOUR NAME">
+      <div class="msg err hidden" id="nameMsg">Enter your name to start playing.</div>
       <button class="btn big" id="play">Play</button>
       <div class="row">
         <button class="btn y mus wide" id="musicBtn">Music: On</button>
@@ -214,7 +216,7 @@ h1 .hl{background:var(--red);color:var(--white);padding:0 .08em;box-decoration-b
    ========================================================== */
 const SANTA_API={
   base:'https://fssdysojtxiakkpiiert.supabase.co/functions/v1/santa-api',
-  anonKey:'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImZzc2R5c29qdHhpYWtrcGlpZXJ0Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTgxNzY4OTMsImV4cCI6MjExMzc1Mjg5M30.0l4WDzz9pxRm7tRhEOvpTkH3-SJkYtFOJ2gzigBveAM'
+  anonKey:'PASTE_SUPABASE_ANON_KEY_HERE'
 };
 
 /* ==========================================================
@@ -263,13 +265,14 @@ function normalizeRank(d){
 /* Player persistence (survives reloads) */
 const getPlayer=()=>{try{return JSON.parse(localStorage.getItem('sxd-player'))||null;}catch(e){return null;}};
 const setPlayer=p=>{try{localStorage.setItem('sxd-player',JSON.stringify(p));}catch(e){}};
-const getName=()=>($('name').value.trim()||'Santa').slice(0,16);
+const getName=()=>$('name').value.trim().slice(0,16);
 let playerPromise=null,myRank=null,pendingScore=0,boardSeq=0,boardPeriod='all_time';
 
 // Registers the player once and reuses the saved ID afterwards
 function ensurePlayer(){
   const p=getPlayer();
   if(p&&p.id)return Promise.resolve(p);
+  if(!getName())return Promise.reject(new Error('enter your name first'));
   if(!playerPromise){
     playerPromise=API.registerPlayer(getName())
       .then(pl=>{setPlayer(pl);return pl;})
@@ -648,7 +651,18 @@ addEventListener('keydown',e=>{
 document.addEventListener('touchmove',e=>{if(!e.target.closest||!e.target.closest('.ov'))e.preventDefault();},{passive:false});
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&state==='playing')togglePause();});
 
-$('play').onclick=()=>{if(!getPlayer())ensurePlayer().catch(()=>{});startGame();};
+function requireName(){
+  if(getName())return true;
+  $('nameMsg').classList.remove('hidden');
+  $('name').classList.add('bad');
+  $('name').focus();
+  return false;
+}
+$('play').onclick=()=>{
+  if(!requireName())return;
+  if(!getPlayer())ensurePlayer().catch(()=>{});
+  startGame();
+};
 $('again').onclick=startGame;$('restart').onclick=startGame;
 $('resume').onclick=togglePause;
 $('pause').onclick=()=>{togglePause();$('pause').blur();};
@@ -663,7 +677,10 @@ $('ctrlClose').onclick=closeCtrl;
 
 // Remember the typed name
 try{$('name').value=localStorage.getItem('sxd-name')||'';}catch(e){}
-$('name').addEventListener('input',()=>{try{localStorage.setItem('sxd-name',$('name').value);}catch(e){}});
+$('name').addEventListener('input',()=>{
+  try{localStorage.setItem('sxd-name',$('name').value);}catch(e){}
+  if(getName()){$('nameMsg').classList.add('hidden');$('name').classList.remove('bad');}
+});
 
 /* ==========================================================
    PWA: install button (only when installable and not installed)
@@ -676,48 +693,24 @@ function isInstalled(){
   try{if(localStorage.getItem(INSTALL_KEY)==='1')return true;}catch(e){}
   return false;
 }
-function updateInstallBtn(){
-  const button=$('installBtn');
-  const installed=isInstalled();
-  button.classList.toggle('hidden',installed);
-  button.textContent=deferredInstall?'Install app':'How to install';
-}
+function updateInstallBtn(){$('installBtn').classList.toggle('hidden',!(deferredInstall&&!isInstalled()));}
 addEventListener('beforeinstallprompt',e=>{
   e.preventDefault();
   if(isInstalled())return;
-  deferredInstall=e;
-  updateInstallBtn();
+  deferredInstall=e;updateInstallBtn();
 });
 addEventListener('appinstalled',()=>{
   try{localStorage.setItem(INSTALL_KEY,'1');}catch(e){}
-  deferredInstall=null;
-  updateInstallBtn();
+  deferredInstall=null;updateInstallBtn();
 });
 $('installBtn').onclick=async()=>{
-  if(deferredInstall){
-    const ev=deferredInstall;
-    deferredInstall=null;
-    updateInstallBtn();
-    ev.prompt();
-    try{await ev.userChoice;}catch(e){}
-    return;
-  }
-  const isIOS=/iphone|ipad|ipod/i.test(navigator.userAgent);
-  const isSafari=isIOS&&/safari/i.test(navigator.userAgent)&&!/crios|fxios|edgios/i.test(navigator.userAgent);
-  if(isSafari){
-    alert('To install Santa Dash: tap the Share button, then choose “Add to Home Screen”.');
-  }else if(isIOS){
-    alert('Open Santa Dash in Safari, tap Share, then choose “Add to Home Screen”.');
-  }else{
-    alert('If your browser offers installation, open its menu and choose “Install app” or “Add to Home screen”. Make sure you are using HTTPS.');
-  }
+  if(!deferredInstall)return;
+  const ev=deferredInstall;deferredInstall=null;updateInstallBtn();
+  ev.prompt();
+  try{await ev.userChoice;}catch(e){}
 };
-if('serviceWorker' in navigator && (location.protocol==='https:'||location.hostname==='localhost')){
-  addEventListener('load',()=>{
-    navigator.serviceWorker.register('./sw.js',{scope:'./'})
-      .then(()=>console.info('Santa Dash service worker registered.'))
-      .catch(error=>console.error('Santa Dash service worker registration failed:',error));
-  });
+if('serviceWorker' in navigator){
+  addEventListener('load',()=>{navigator.serviceWorker.register('sw.js').catch(()=>{});});
 }
 
 // Main loop
