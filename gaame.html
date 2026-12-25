@@ -1,0 +1,676 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Santa's Christmas Dash</title>
+<meta name="claude:search" content="A three-lane endless runner where Santa flies a sleigh over a snowy Christmas village. Change lanes to dodge tall pillars, jump over ice gates that span every lane, and drag gifts from the sleigh to throw them at houses. Three hearts, combos, a best score and a online leaderboard. Plays in a browser on desktop or phone.">
+<style>
+:root{
+  --ink:#0b0b0b;--paper:#f4f0e4;--red:#ff3b3b;--yel:#ffe14d;--grn:#35d07f;--blu:#5ac8ff;--white:#ffffff;
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;background:#0b1d3a;font-family:"Helvetica Neue",Arial,system-ui,sans-serif;color:#fff;touch-action:none;user-select:none;-webkit-user-select:none}
+#c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+
+/* HUD (in game) */
+#hud{position:fixed;top:calc(env(safe-area-inset-top,0px) + 10px);left:12px;right:12px;display:flex;justify-content:space-between;align-items:center;font-weight:900;font-size:18px;text-transform:uppercase;pointer-events:none}
+#score,#dist{background:var(--white);color:var(--ink);border:3px solid var(--ink);box-shadow:4px 4px 0 var(--ink);padding:4px 10px}
+#hearts{background:var(--red);color:#fff;border:3px solid var(--ink);box-shadow:4px 4px 0 var(--ink);padding:4px 10px;font-size:20px;letter-spacing:2px}
+#right{display:flex;gap:10px;align-items:center}
+#pause{pointer-events:auto;background:var(--yel);border:3px solid var(--ink);box-shadow:3px 3px 0 var(--ink);color:var(--ink);width:44px;height:38px;font-weight:900;font-size:16px;cursor:pointer}
+#combo{position:fixed;top:28%;left:0;right:0;text-align:center;font-size:34px;font-weight:900;text-transform:uppercase;color:var(--yel);text-shadow:4px 4px 0 var(--ink);pointer-events:none}
+#note{position:fixed;top:42%;left:0;right:0;text-align:center;font-size:30px;font-weight:900;text-transform:uppercase;text-shadow:3px 3px 0 var(--ink);pointer-events:none;opacity:0;transition:opacity .3s}
+#inv{position:fixed;left:0;right:0;bottom:env(safe-area-inset-bottom,0px);padding:12px 0 14px;display:flex;justify-content:center;gap:12px;background:linear-gradient(transparent,rgba(0,0,0,.55));touch-action:none}
+.gift{width:58px;height:58px;border:3px solid var(--ink);box-shadow:4px 4px 0 var(--ink);position:relative;cursor:grab;touch-action:none}
+.gift::before,.gift::after{content:"";position:absolute;background:var(--r)}
+.gift::before{left:0;right:0;top:50%;height:8px;margin-top:-4px}
+.gift::after{top:0;bottom:0;left:50%;width:8px;margin-left:-4px}
+#ghost{position:fixed;transform:translate(-50%,-50%);pointer-events:none;opacity:.92;z-index:9}
+
+/* Overlays: paper sheet with a faint editorial grid */
+.ov{
+  position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;
+  background-color:var(--paper);
+  background-image:linear-gradient(rgba(0,0,0,.07) 1px,transparent 1px),linear-gradient(90deg,rgba(0,0,0,.07) 1px,transparent 1px);
+  background-size:40px 40px;
+  color:var(--ink);text-align:center;padding:24px;
+}
+.hidden{display:none!important}
+
+/* Home / leaderboard: left-aligned editorial layout */
+.menu{justify-content:flex-start;align-items:center;text-align:left;overflow:auto;-webkit-overflow-scrolling:touch}
+.sheet{width:100%;max-width:620px;margin:auto 0;display:flex;flex-direction:column;gap:22px;padding:12px 0}
+.meta{display:flex;justify-content:space-between;border-bottom:4px solid var(--ink);padding-bottom:8px;font-size:12px;font-weight:900;letter-spacing:.14em;text-transform:uppercase}
+h1{margin:0;font-size:clamp(50px,14vw,124px);line-height:.86;letter-spacing:-.045em;text-transform:uppercase;font-weight:900;color:var(--ink)}
+h1 .hl{background:var(--red);color:var(--white);padding:0 .08em;box-decoration-break:clone;-webkit-box-decoration-break:clone}
+.brief{margin:0;font-size:19px;line-height:1.38;font-weight:600;max-width:36ch;border-top:4px solid var(--ink);padding-top:16px}
+.actions{display:flex;flex-direction:column;gap:14px}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.badge{align-self:flex-start;border:3px solid var(--ink);background:var(--yel);padding:6px 12px;font-weight:900;font-size:14px;text-transform:uppercase;box-shadow:4px 4px 0 var(--ink)}
+.lbl{font-size:12px;font-weight:900;letter-spacing:.14em;text-transform:uppercase}
+.field{width:100%;font:inherit;font-size:18px;font-weight:900;text-transform:uppercase;letter-spacing:.02em;padding:14px 16px;border:4px solid var(--ink);border-radius:0;background:var(--white);color:var(--ink);box-shadow:6px 6px 0 var(--ink);outline:none}
+.field:focus{outline:4px solid var(--blu);outline-offset:4px}
+.field::placeholder{color:rgba(0,0,0,.4)}
+
+/* Neo-brutalist buttons */
+.btn{
+  font-family:inherit;text-transform:uppercase;
+  background:var(--white);color:var(--ink);
+  border:4px solid var(--ink);border-radius:0;
+  padding:14px 22px;font-size:18px;font-weight:900;letter-spacing:.02em;
+  box-shadow:6px 6px 0 var(--ink);
+  min-width:200px;cursor:pointer;
+  transition:transform .06s ease,box-shadow .06s ease;
+}
+.btn:hover{transform:translate(-2px,-2px);box-shadow:8px 8px 0 var(--ink)}
+.btn:active{transform:translate(6px,6px);box-shadow:0 0 0 var(--ink)}
+.btn:focus-visible{outline:4px solid var(--blu);outline-offset:4px}
+.btn.big{background:var(--red);color:var(--white);font-size:32px;padding:20px 28px;width:100%}
+.btn.y{background:var(--yel)}
+.btn.g{background:var(--grn)}
+.btn.b{background:var(--blu)}
+.btn.sm{min-width:0;padding:10px 16px;font-size:15px;box-shadow:4px 4px 0 var(--ink)}
+.btn.wide{width:100%}
+.btn.tab{min-width:0;width:100%}
+.btn.tab[aria-pressed="true"]{background:var(--ink);color:var(--white)}
+.ov .wide{max-width:320px}
+.menu .wide,.menu .btn.wide{max-width:none}
+
+/* Messages and states */
+.msg{font-size:15px;font-weight:700;line-height:1.35;border:3px solid var(--ink);padding:10px 12px;background:var(--white);box-shadow:4px 4px 0 var(--ink);text-align:left;width:100%}
+.msg.ok{background:var(--grn)}
+.msg.err{background:var(--red);color:#fff}
+.msg.load{background:var(--blu)}
+.state{padding:18px 0;font-weight:800;font-size:18px;text-align:left;display:flex;flex-direction:column;align-items:flex-start;gap:12px}
+
+/* Pause / game over */
+.ov h1{font-size:clamp(48px,12vw,96px)}
+.stat{font-size:20px;line-height:1.6;font-weight:700;background:var(--white);border:4px solid var(--ink);box-shadow:8px 8px 0 var(--ink);padding:14px 20px;text-align:left;width:100%}
+
+/* Leaderboard */
+.tabs{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.lb-head,.lb-row{display:grid;grid-template-columns:64px 1fr auto;gap:12px;align-items:center}
+.lb-head{font-size:12px;font-weight:900;letter-spacing:.14em;text-transform:uppercase;border-bottom:4px solid var(--ink);padding-bottom:6px}
+.lb{display:flex;flex-direction:column;gap:10px}
+.lb-row{padding:12px 14px;border:3px solid var(--ink);background:var(--white);box-shadow:4px 4px 0 var(--ink);font-weight:800}
+.lb-row.me{background:var(--yel)}
+.lb-row .rk,.lb-row .sc{font-weight:900;font-size:20px}
+.lb-row .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* Controls panel */
+.rows{width:100%;max-width:620px;margin:0;border-top:4px solid var(--ink);text-align:left}
+.rows div{display:grid;grid-template-columns:170px 1fr;gap:16px;padding:14px 0;border-bottom:3px solid var(--ink);align-items:baseline}
+.rows dt{font-weight:900;text-transform:uppercase;font-size:16px;letter-spacing:.02em}
+.rows dd{margin:0;font-size:16px;font-weight:500;line-height:1.4}
+
+@media (max-width:480px){
+  .row{grid-template-columns:1fr}
+  .rows div{grid-template-columns:1fr;gap:4px}
+  .btn{min-width:0}
+}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+
+<div id="hud" class="hidden">
+  <span id="score"></span>
+  <span id="hearts"></span>
+  <span id="right"><span id="dist"></span><button id="pause" aria-label="Pause">II</button></span>
+</div>
+<div id="combo"></div>
+<div id="note"></div>
+<div id="inv" class="hidden"></div>
+
+<audio id="bgm" src="GABRAYALINTE%20DARSHANA%20CHRISTMAS%20CAROL%202023.mp3" loop preload="auto"></audio>
+
+<!-- Home -->
+<div id="menu" class="ov menu">
+  <div class="sheet">
+    <div class="meta"><span>Issue 01</span><span>Winter Edition</span></div>
+    <h1>Santa's<br>Christmas<br><span class="hl">Dash</span></h1>
+    <p class="brief">Santa is late. Fly the sleigh down the village street, switch lanes to dodge the pillars, jump the ice gates, and drag gifts from the tray onto the houses. Chain deliveries for multipliers. You have three hearts. Go as far as you can.</p>
+    <div class="actions">
+      <label class="lbl" for="name">Your name</label>
+      <input id="name" class="field" maxlength="16" autocomplete="off" placeholder="SANTA">
+      <button class="btn big" id="play">Play</button>
+      <div class="row">
+        <button class="btn y mus wide" id="musicBtn">Music: On</button>
+        <button class="btn b ctrlOpen wide">Controls</button>
+      </div>
+      <button class="btn g wide" id="openBoard">Leaderboard</button>
+    </div>
+    <div class="badge" id="best"></div>
+  </div>
+</div>
+
+<!-- Leaderboard -->
+<div id="board" class="ov menu hidden">
+  <div class="sheet">
+    <div class="meta"><span>Leaderboard</span><span>Top 20</span></div>
+    <h1>Top<br><span class="hl">Scores</span></h1>
+    <div class="tabs">
+      <button class="btn tab" data-period="all_time" aria-pressed="true">All-time</button>
+      <button class="btn tab" data-period="daily" aria-pressed="false">Daily</button>
+    </div>
+    <div class="badge hidden" id="myRank"></div>
+    <div class="lb-head"><span>Rank</span><span>Name</span><span>Score</span></div>
+    <div id="lbList" class="lb"></div>
+    <button class="btn wide" id="boardBack">Back</button>
+  </div>
+</div>
+
+<!-- Pause -->
+<div id="pmenu" class="ov hidden">
+  <h1>Paused</h1>
+  <button class="btn wide" id="resume">Resume</button>
+  <button class="btn g wide" id="restart">Restart</button>
+  <button class="btn y mus wide">Music: On</button>
+  <button class="btn b ctrlOpen wide">Controls</button>
+  <button class="btn wide" id="tomenu">Main Menu</button>
+</div>
+
+<!-- Game over -->
+<div id="over" class="ov hidden">
+  <h1>Game<br>Over</h1>
+  <div class="stat" id="stats"></div>
+  <div class="msg hidden" id="saveMsg"></div>
+  <button class="btn sm hidden" id="retrySave">Retry save</button>
+  <button class="btn wide" id="again">Play Again</button>
+  <button class="btn g wide" id="overBoard">Leaderboard</button>
+  <button class="btn y wide" id="tomenu2">Main Menu</button>
+</div>
+
+<!-- Controls -->
+<div id="ctrl" class="ov hidden">
+  <h1>Controls</h1>
+  <dl class="rows">
+    <div><dt>Change lanes</dt><dd>A / D or ← → arrows. On touch, swipe left or right.</dd></div>
+    <div><dt>Jump</dt><dd>W, Space or ↑. On touch, swipe up. Jumping clears ice gates, not pillars.</dd></div>
+    <div><dt>Throw gift</dt><dd>Drag a gift from the bottom tray and release it over a house.</dd></div>
+    <div><dt>Pause</dt><dd>P or Esc, or tap II.</dd></div>
+    <div><dt>Hearts</dt><dd>Pillars and gates cost one heart. Missed houses cost nothing, but reset your combo.</dd></div>
+  </dl>
+  <button class="btn y wide" id="ctrlClose">Back</button>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+/* ==========================================================
+   BACKEND CONFIG
+   Paste the PUBLIC anon key here (never the service-role key).
+   ========================================================== */
+const SANTA_API={
+  base:'https://fssdysojtxiakkpiiert.supabase.co/functions/v1/santa-api',
+  anonKey:'PASTE_SUPABASE_ANON_KEY_HERE'
+};
+
+/* ==========================================================
+   CENTRALIZED API SERVICE
+   ========================================================== */
+const API={
+  get ready(){return !SANTA_API.anonKey.startsWith('PASTE_');},
+  async req(path,opts={}){
+    if(!this.ready)throw new Error('backend key not configured');
+    const ctrl=new AbortController();
+    const timer=setTimeout(()=>ctrl.abort(),10000);
+    try{
+      const res=await fetch(SANTA_API.base+path,{
+        method:opts.method||'GET',
+        headers:{'Content-Type':'application/json','apikey':SANTA_API.anonKey,'Authorization':'Bearer '+SANTA_API.anonKey},
+        body:opts.body?JSON.stringify(opts.body):undefined,
+        signal:ctrl.signal
+      });
+      let data=null;try{data=await res.json();}catch(e){}
+      if(!res.ok)throw new Error((data&&(data.error||data.message))||('server error '+res.status));
+      return data;
+    }catch(e){
+      if(e.name==='AbortError')throw new Error('request timed out');
+      throw e;
+    }finally{clearTimeout(timer);}
+  },
+  async registerPlayer(name){const d=await this.req('/players',{method:'POST',body:{display_name:name}});return d.player;},
+  async submitScore(playerId,score){return this.req('/scores',{method:'POST',body:{player_id:playerId,score:score}});},
+  async leaderboard(period){return normalizeBoard(await this.req('/leaderboard?period='+period));},
+  async playerRank(id){return normalizeRank(await this.req('/players/'+encodeURIComponent(id)+'/rank'));}
+};
+function normalizeBoard(d){
+  const arr=Array.isArray(d)?d:(d.entries||d.leaderboard||d.items||d.data||[]);
+  return arr.map((e,i)=>({
+    rank:e.rank??(i+1),
+    name:e.display_name??e.name??(e.player&&e.player.display_name)??'Player',
+    score:e.score??e.best_score??0,
+    id:e.player_id??e.id??(e.player&&e.player.id)??null
+  }));
+}
+function normalizeRank(d){
+  const o=(d.player&&typeof d.player==='object')?{...d,...d.player}:d;
+  return{rank:o.rank??null,best:o.personal_best??o.best_score??o.best??null};
+}
+
+/* Player persistence (survives reloads) */
+const getPlayer=()=>{try{return JSON.parse(localStorage.getItem('sxd-player'))||null;}catch(e){return null;}};
+const setPlayer=p=>{try{localStorage.setItem('sxd-player',JSON.stringify(p));}catch(e){}};
+const getName=()=>($('name').value.trim()||'Santa').slice(0,16);
+let playerPromise=null,myRank=null,pendingScore=0,boardSeq=0,boardPeriod='all_time';
+
+// Registers the player once and reuses the saved ID afterwards
+function ensurePlayer(){
+  const p=getPlayer();
+  if(p&&p.id)return Promise.resolve(p);
+  if(!playerPromise){
+    playerPromise=API.registerPlayer(getName())
+      .then(pl=>{setPlayer(pl);return pl;})
+      .finally(()=>{playerPromise=null;});
+  }
+  return playerPromise;
+}
+
+/* ==========================================================
+   GAME (mechanics unchanged)
+   ========================================================== */
+const LANES=[-3.4,0,3.4],Y0=5,G=22,TF=1.1,JUMP_V=11,GROUND=new THREE.Plane(new THREE.Vector3(0,1,0),0);
+const $=id=>document.getElementById(id);
+const rnd=n=>Math.floor(Math.random()*n);
+const hex=c=>'#'+c.toString(16).padStart(6,'0');
+
+const renderer=new THREE.WebGLRenderer({canvas:$('c'),antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+const scene=new THREE.Scene();
+scene.background=new THREE.Color(0x0b1d3a);
+scene.fog=new THREE.Fog(0x0b1d3a,40,120);
+const cam=new THREE.PerspectiveCamera(60,1,0.1,300);
+scene.add(new THREE.AmbientLight(0x9fb4e6,1.0));
+const sun=new THREE.DirectionalLight(0xffffff,0.8);sun.position.set(6,20,8);scene.add(sun);
+function resize(){const w=innerWidth,h=innerHeight;renderer.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix();}
+addEventListener('resize',resize);resize();
+
+const MAT={},mat=c=>MAT[c]||(MAT[c]=new THREE.MeshLambertMaterial({color:c}));
+const GEO={box:new THREE.BoxGeometry(1,1,1),cone:new THREE.ConeGeometry(1,1,6),cone4:new THREE.ConeGeometry(1,1,4),sph:new THREE.SphereGeometry(1,12,8)};
+function mesh(g,c,s,p){const m=new THREE.Mesh(g,mat(c));if(s)m.scale.set(s[0],s[1],s[2]);if(p)m.position.set(p[0],p[1],p[2]);return m;}
+
+// Ground tiles (wrap for endless scrolling)
+const tiles=[];
+for(let i=0;i<8;i++){const t=new THREE.Mesh(new THREE.PlaneGeometry(60,40),mat(i%2?0xdfeeff:0xeaf3ff));t.rotation.x=-Math.PI/2;t.position.z=10-i*40;scene.add(t);tiles.push(t);}
+
+// Falling snow
+const SN=600,flakes=new Float32Array(SN*3);
+for(let i=0;i<SN;i++){flakes[i*3]=(Math.random()-.5)*50;flakes[i*3+1]=Math.random()*30;flakes[i*3+2]=10-Math.random()*150;}
+const snowGeo=new THREE.BufferGeometry();snowGeo.setAttribute('position',new THREE.BufferAttribute(flakes,3));
+scene.add(new THREE.Points(snowGeo,new THREE.PointsMaterial({color:0xffffff,size:0.18})));
+
+// Sparkles for deliveries
+const spkGeo=new THREE.BufferGeometry(),spkP=new Float32Array(120),spkV=new Float32Array(120);
+spkGeo.setAttribute('position',new THREE.BufferAttribute(spkP,3));
+const spkMat=new THREE.PointsMaterial({color:0xffe066,size:0.35,transparent:true,opacity:0});
+scene.add(new THREE.Points(spkGeo,spkMat));
+let spkLife=0;
+function sparkle(x,y,z){for(let i=0;i<40;i++){spkP[i*3]=x;spkP[i*3+1]=y;spkP[i*3+2]=z;spkV[i*3]=(Math.random()-.5)*6;spkV[i*3+1]=Math.random()*6+2;spkV[i*3+2]=(Math.random()-.5)*6;}spkLife=0.7;}
+function updSparkle(dt,sp){if(spkLife<=0)return;spkLife=Math.max(0,spkLife-dt);for(let i=0;i<40;i++){spkP[i*3]+=spkV[i*3]*dt;spkP[i*3+1]+=spkV[i*3+1]*dt;spkP[i*3+2]+=(spkV[i*3+2]+sp)*dt;spkV[i*3+1]-=12*dt;}spkGeo.attributes.position.needsUpdate=true;spkMat.opacity=spkLife/0.7;}
+
+// Santa and sleigh
+const sleigh=new THREE.Group();
+sleigh.add(mesh(GEO.box,0x8b1a1a,[3.2,1,2],[0,0,0]));
+sleigh.add(mesh(GEO.box,0xffd34d,[3.6,0.2,0.2],[0,-0.6,1]));
+sleigh.add(mesh(GEO.box,0xffd34d,[3.6,0.2,0.2],[0,-0.6,-1]));
+sleigh.add(mesh(GEO.cone,0xd81e2b,[0.9,1.6,0.9],[-0.6,1.3,0]));
+sleigh.add(mesh(GEO.sph,0xf1c9a5,[0.45,0.45,0.45],[-0.6,2.4,0]));
+sleigh.add(mesh(GEO.cone,0xd81e2b,[0.4,1,0.4],[-0.6,2.9,0]));
+sleigh.add(mesh(GEO.sph,0xffffff,[0.15,0.15,0.15],[-0.6,3.4,0]));
+[-2.2,-3.8,-5.4].forEach(z=>{sleigh.add(mesh(GEO.box,0x8d5a2b,[1.2,0.7,0.6],[0,0.6,z]));sleigh.add(mesh(GEO.box,0x8d5a2b,[0.45,0.45,0.45],[0,1.0,z-0.7]));});
+scene.add(sleigh);
+
+// Houses (pooled); golden houses are worth more
+const HCOL=[0xc62828,0x2e7d32,0xf5f0e1,0x6d4c41,0x1565c0],HOUSES=[];
+for(let i=0;i<8;i++){
+  const g=new THREE.Group();
+  const body=mesh(GEO.box,HCOL[0],[3,3,3],[0,1.5,0]);
+  const roof=mesh(GEO.cone4,0x8b1a1a,[2.6,2,2.6],[0,4,0]);roof.rotation.y=Math.PI/4;
+  const ring=mesh(GEO.box,0x6dff8c,[4.8,0.05,4.8],[0,0.06,0]);
+  g.add(body,roof,ring,mesh(GEO.box,0xffe082,[0.8,0.8,0.1],[0,1.5,1.55]));
+  scene.add(g);HOUSES.push({g,body,ring,x:0,z:0,gold:false});
+}
+function placeHouse(h,z){h.z=z;h.x=(Math.random()*2-1)*11;h.gold=Math.random()<0.12;h.body.material=mat(h.gold?0xffc83d:HCOL[rnd(5)]);h.ring.material=mat(h.gold?0xffd700:0x6dff8c);h.g.position.set(h.x,0,h.z);}
+
+// Obstacles (pooled)
+// Lane obstacles: tall pillars spanning y -1.5..3.5 relative to flight height. Must be dodged by changing lanes.
+// Gates: ice walls spanning all three lanes, low enough that only a jump clears them.
+const OBS=[];
+for(let i=0;i<20;i++){
+  const g=new THREE.Group(),t=i%3;
+  if(t===0)g.add(mesh(GEO.cone,0x1f7a3a,[2.6,5,2.6],[0,1,0]));
+  else if(t===1)g.add(mesh(GEO.box,0xbfe9ff,[1.5,5,1.5],[0,1,0]));
+  else g.add(mesh(GEO.box,0xd81e2b,[1,5,1],[0,1,0]));
+  g.visible=false;scene.add(g);OBS.push({g,kind:'lane',on:false,done:false});
+}
+for(let i=0;i<4;i++){
+  const g=new THREE.Group();
+  g.add(mesh(GEO.box,0x9ad8ff,[12.4,1.2,0.6],[0,-0.9,0]));
+  g.add(mesh(GEO.box,0xffffff,[0.5,1.8,0.6],[-6.2,-0.9,0]));
+  g.add(mesh(GEO.box,0xffffff,[0.5,1.8,0.6],[6.2,-0.9,0]));
+  g.visible=false;scene.add(g);OBS.push({g,kind:'gate',on:false,done:false});
+}
+function activate(o,x){o.on=true;o.done=false;o.g.visible=true;o.g.position.set(x,Y0,-110);}
+// Never blocks all three lanes with pillars; gate rows are always jumpable
+function spawnRow(){
+  if(dist>30&&Math.random()<0.3){const g=OBS.find(o=>!o.on&&o.kind==='gate');if(g)activate(g,0);return;}
+  const n=Math.random()<0.35?2:1;
+  [0,1,2].sort(()=>Math.random()-0.5).slice(0,n).forEach(l=>{const o=OBS.find(o=>!o.on&&o.kind==='lane');if(o)activate(o,LANES[l]);});
+}
+
+// Gift inventory: unlimited, each throw is replaced
+const GCOL=[0xe53935,0x43a047,0xfdd835,0x1e88e5,0xab47bc,0xff7043],RCOL=[0xfff176,0xffffff,0xd81b60,0x80deea];
+const randGift=()=>({c:GCOL[rnd(6)],r:RCOL[rnd(4)],s:0.9+Math.random()*0.6});
+let slots=[];
+function renderInv(){const inv=$('inv');inv.innerHTML='';slots.forEach((gf,i)=>{const d=document.createElement('div');d.className='gift';d.dataset.i=i;d.style.background=hex(gf.c);d.style.setProperty('--r',hex(gf.r));inv.appendChild(d);});}
+
+// Aiming and trajectory preview
+const ray=new THREE.Raycaster(),ndc=new THREE.Vector2();
+function aimAt(x,y){ndc.set(x/innerWidth*2-1,-(y/innerHeight)*2+1);ray.setFromCamera(ndc,cam);const p=new THREE.Vector3();if(!ray.ray.intersectPlane(GROUND,p))return null;let best=null,bd=4;for(const h of HOUSES){const d=Math.hypot(h.x-p.x,h.z-p.z);if(d<bd){bd=d;best=h;}}if(best)p.set(best.x,0,best.z);return(p.z<-2&&p.z>-75)?p:null;}
+function flightVel(a){return new THREE.Vector3((a.x-sleighX)/TF,(0.5*G*TF*TF-(Y0-1))/TF,a.z/TF+speed);}
+const lineGeo=new THREE.BufferGeometry(),lp=new Float32Array(63);
+lineGeo.setAttribute('position',new THREE.BufferAttribute(lp,3));
+const aimLine=new THREE.Line(lineGeo,new THREE.LineBasicMaterial({color:0xffd34d}));
+aimLine.frustumCulled=false;aimLine.visible=false;scene.add(aimLine);
+function showAim(a){const v=flightVel(a);for(let i=0;i<=20;i++){const t=i/20*TF;lp[i*3]=sleighX+v.x*t;lp[i*3+1]=(Y0-1)+v.y*t-0.5*G*t*t;lp[i*3+2]=v.z*t;}lineGeo.attributes.position.needsUpdate=true;aimLine.visible=true;}
+
+// Game state
+let runTime=0,state='menu',score=0,hearts=3,combo=0,delivered=0,dist=0,speed=14,lane=1,sleighX=0,jy=0,jvy=0,invT=0,shake=0,spawnT=0,musicOn=true,best=0,camX=0,noteT=0,AC=null,last=performance.now();
+try{best=+localStorage.getItem('sxd-best')||0;}catch(e){}
+const FLY=[];let drag=null,sw=null;
+
+function jump(){if(state==='playing'&&jy===0&&jvy===0){jvy=JUMP_V;sfx(660,0.1,'triangle');}}
+function throwGift(i,a){
+  const gf=slots[i];slots[i]=randGift();renderInv();
+  const grp=new THREE.Group(),s=gf.s;
+  grp.add(mesh(GEO.box,gf.c,[s,s,s]));
+  grp.add(mesh(GEO.box,gf.r,[s*1.04,s*1.04,s*0.18]));
+  grp.add(mesh(GEO.box,gf.r,[s*0.18,s*1.04,s*1.04]));
+  grp.position.set(sleighX,Y0-1,0);scene.add(grp);
+  FLY.push({g:grp,v:flightVel(a),life:0});sfx(520,0.08,'triangle');
+}
+function note(t,c){const n=$('note');n.textContent=t;n.style.color=c;n.style.opacity=1;clearTimeout(noteT);noteT=setTimeout(()=>n.style.opacity=0,900);}
+function deliver(hit,x,z){combo++;const m=Math.min(combo,5);let pts=100;if(Math.abs(hit.x-x)<0.9&&Math.abs(hit.z-z)<0.9)pts+=50;if(hit.gold)pts+=250;score+=pts*m;delivered++;note('+'+pts*m+(m>1?' x'+m:''),'#ffd34d');sparkle(x,1,z);sfx(880,0.15,'sine');}
+function land(x,z){let hit=null;for(const h of HOUSES){if(Math.abs(h.x-x)<3&&Math.abs(h.z-z)<3){hit=h;break;}}if(hit)deliver(hit,x,z);else{combo=0;note('Missed!','#ff8a8a');sfx(180,0.12,'sawtooth');}}
+function hurt(){hearts--;invT=1.5;shake=0.6;note('Ouch!','#ff6b81');sfx(120,0.25,'square');if(hearts<=0)endGame();}
+function changeLane(d){if(state==='playing')lane=Math.max(0,Math.min(2,lane+d));}
+function moveWorld(dt,sp){
+  tiles.forEach(t=>{t.position.z+=sp*dt;if(t.position.z>30)t.position.z-=320;});
+  for(let i=0;i<SN;i++){flakes[i*3+1]-=dt*3;flakes[i*3+2]+=sp*dt;if(flakes[i*3+1]<0)flakes[i*3+1]=30;if(flakes[i*3+2]>10)flakes[i*3+2]-=150;}
+  snowGeo.attributes.position.needsUpdate=true;
+}
+function step(dt){
+  const now=performance.now()/1000;
+  runTime+=dt;speed=Math.min(28,9+runTime*0.3);
+  dist+=speed*dt*0.25;
+  sleighX+=(LANES[lane]-sleighX)*Math.min(1,dt*10);
+  // Jump physics: vertical offset above flight height
+  if(jy>0||jvy>0){jvy-=G*dt;jy=Math.max(0,jy+jvy*dt);if(jy===0)jvy=0;}
+  const sy=jy+Math.sin(now*4)*0.25;   // sleigh height relative to flight height
+  sleigh.position.set(sleighX,Y0+sy,0);
+  sleigh.rotation.z=-(LANES[lane]-sleighX)*0.08;
+  sleigh.rotation.x=-jy*0.03;
+  invT=Math.max(0,invT-dt);
+  sleigh.visible=invT<=0||Math.floor(invT*12)%2===0;
+  if((spawnT-=dt)<=0){spawnRow();spawnT=Math.max(0.8,1.9-dist*0.01);}
+  for(const o of OBS){
+    if(!o.on)continue;
+    const p=o.g.position;p.z+=speed*dt;
+    if(p.z>8){o.on=false;o.g.visible=false;continue;}
+    if(o.done)continue;
+    let hitting;
+    if(o.kind==='lane')hitting=Math.abs(p.x-sleighX)<1.6&&Math.abs(p.z)<1.8&&sy-0.8<3.5&&sy+0.8>-1.5;
+    else hitting=Math.abs(p.z)<1.5&&sy-0.8<-0.3;  // gate: body must clear the top bar by jumping
+    if(hitting){o.done=true;if(invT<=0)hurt();}
+  }
+  if(state!=='playing')return;
+  HOUSES.forEach(h=>{
+    h.z+=speed*dt;
+    if(h.z>14){let mz=Infinity;HOUSES.forEach(q=>{if(q!==h)mz=Math.min(mz,q.z);});placeHouse(h,mz-20-Math.random()*12);}
+    else h.g.position.z=h.z;
+  });
+  for(let k=FLY.length-1;k>=0;k--){
+    const f=FLY[k];f.v.y-=G*dt;f.g.position.addScaledVector(f.v,dt);f.g.rotation.x+=dt*5;f.life+=dt;
+    const p=f.g.position;
+    let touched=null;if(p.y<3.5)for(const h of HOUSES){if(Math.abs(h.x-p.x)<2.6&&Math.abs(h.z-p.z)<2.6){touched=h;break;}}
+    if(touched){deliver(touched,p.x,p.z);scene.remove(f.g);FLY.splice(k,1);continue;}
+    if(p.y<=0.6||f.life>4){if(p.y<=0.6)land(p.x,p.z);scene.remove(f.g);FLY.splice(k,1);}
+  }
+  if(hearts<=0)endGame();
+  updSparkle(dt,speed);
+  moveWorld(dt,speed);
+  hudUpdate();
+}
+function hudUpdate(){
+  $('score').textContent='Score '+score;
+  $('hearts').textContent='♥'.repeat(Math.max(0,hearts))+'♡'.repeat(Math.max(0,3-hearts));
+  $('dist').textContent=Math.floor(dist)+' m';
+  $('combo').textContent=combo>=2?'Combo x'+Math.min(combo,5)+'!':'';
+}
+function sync(){
+  const ov={menu:'menu',paused:'pmenu',over:'over'}[state];
+  ['menu','pmenu','over'].forEach(i=>$(i).classList.toggle('hidden',i!==ov));
+  $('hud').classList.toggle('hidden',state==='menu'||state==='over');
+  $('inv').classList.toggle('hidden',state!=='playing');
+}
+function endGame(){
+  state='over';best=Math.max(best,score);
+  try{localStorage.setItem('sxd-best',best);}catch(e){}
+  $('stats').innerHTML=`Final score: ${score}<br>Gifts delivered: ${delivered}<br>Distance: ${Math.floor(dist)} m<br>Best score: ${best}`;
+  sync();
+  pendingScore=score;
+  submitScore();
+}
+function startGame(){
+  ensureAudio();if(musicOn)startMusic();
+  $('ctrl').classList.add('hidden');
+  $('board').classList.add('hidden');
+  setSaveMsg('');
+  state='playing';score=0;hearts=3;combo=0;delivered=0;dist=0;runTime=0;speed=9;lane=1;sleighX=LANES[1];jy=0;jvy=0;invT=0;shake=0;spawnT=0.8;
+  OBS.forEach(o=>{o.on=false;o.g.visible=false;});
+  FLY.forEach(f=>scene.remove(f.g));FLY.length=0;
+  HOUSES.forEach((h,i)=>placeHouse(h,-35-i*19));
+  slots=Array.from({length:6},randGift);renderInv();sync();
+}
+function togglePause(){if(state==='playing'){state='paused';sync();}else if(state==='paused'){state='playing';sync();}}
+function toMenu(){state='menu';sync();refreshHome();}
+
+/* ==========================================================
+   SCORE SUBMISSION + HOME RANK
+   ========================================================== */
+function setSaveMsg(text,type){
+  const m=$('saveMsg');
+  if(!text){m.classList.add('hidden');$('retrySave').classList.add('hidden');return;}
+  m.className='msg '+type;m.textContent=text;
+}
+async function submitScore(){
+  $('retrySave').classList.add('hidden');
+  if(!API.ready){setSaveMsg('Score not saved: backend key is not configured.','err');return;}
+  setSaveMsg('Saving score…','load');
+  try{
+    const p=await ensurePlayer();
+    await API.submitScore(p.id,pendingScore);
+    setSaveMsg('Score saved to the leaderboard.','ok');
+    refreshHome();
+  }catch(e){
+    setSaveMsg("Couldn't save score: "+e.message,'err');
+    $('retrySave').classList.remove('hidden');
+  }
+}
+async function refreshHome(){
+  $('best').textContent='Best: '+best;
+  const p=getPlayer();
+  if(!p||!API.ready)return;
+  try{
+    myRank=await API.playerRank(p.id);
+    const pb=Math.max(best,myRank.best??0);
+    $('best').textContent=(myRank.rank?'Rank #'+myRank.rank+'  ·  ':'')+'Best: '+pb;
+  }catch(e){/* keep local best if the server is unreachable */}
+}
+
+/* ==========================================================
+   LEADERBOARD (loading / empty / error states)
+   ========================================================== */
+function openBoard(){
+  $('menu').classList.add('hidden');$('over').classList.add('hidden');
+  $('board').classList.remove('hidden');
+  loadBoard(boardPeriod);
+}
+function closeBoard(){$('board').classList.add('hidden');sync();}
+function listState(text,type,retry){
+  const list=$('lbList');list.innerHTML='';
+  const d=document.createElement('div');d.className='state';
+  const t=document.createElement('span');t.textContent=text;d.appendChild(t);
+  if(retry){
+    const b=document.createElement('button');b.className='btn sm';b.textContent='Try again';
+    b.onclick=()=>loadBoard(boardPeriod);d.appendChild(b);
+  }
+  list.appendChild(d);
+}
+async function loadBoard(period){
+  boardPeriod=period;
+  document.querySelectorAll('.tab').forEach(b=>b.setAttribute('aria-pressed',b.dataset.period===period));
+  const seq=++boardSeq;
+  const p=getPlayer();
+  $('myRank').classList.add('hidden');
+  if(!API.ready){listState('Leaderboard unavailable: backend key is not configured.','err',false);return;}
+  listState('Loading scores…','load',false);
+  try{
+    const rows=await API.leaderboard(period);
+    if(seq!==boardSeq)return;
+    if(!rows.length){listState('No scores yet. Be the first to finish a run.','',false);}
+    else{
+      const list=$('lbList');list.innerHTML='';
+      rows.forEach(r=>{
+        const me=!!(p&&r.id&&r.id===p.id);
+        const row=document.createElement('div');row.className='lb-row'+(me?' me':'');
+        const rk=document.createElement('span');rk.className='rk';rk.textContent='#'+r.rank;
+        const nm=document.createElement('span');nm.className='nm';nm.textContent=r.name+(me?' (you)':'');
+        const sc=document.createElement('span');sc.className='sc';sc.textContent=r.score;
+        row.append(rk,nm,sc);list.appendChild(row);
+      });
+    }
+    if(p&&API.ready){
+      try{
+        const mr=await API.playerRank(p.id);
+        if(seq!==boardSeq)return;
+        if(mr.rank){
+          $('myRank').textContent='You: #'+mr.rank+'  ·  Personal best: '+(mr.best??best);
+          $('myRank').classList.remove('hidden');
+        }
+      }catch(e){/* rank is optional */}
+    }
+  }catch(e){
+    if(seq!==boardSeq)return;
+    listState("Couldn't load the leaderboard. "+e.message,'err',true);
+  }
+}
+
+/* ==========================================================
+   CONTROLS PANEL
+   ========================================================== */
+function openCtrl(){$('ctrl').classList.remove('hidden');}
+function closeCtrl(){$('ctrl').classList.add('hidden');}
+
+/* ==========================================================
+   AUDIO: sound effects plus the looping carol (Music toggle)
+   ========================================================== */
+function ensureAudio(){
+  if(!AC){try{AC=new(window.AudioContext||window.webkitAudioContext)();}catch(e){}}
+  if(AC&&AC.state==='suspended')AC.resume();
+}
+function sfx(f,d,type){if(!AC)return;const o=AC.createOscillator(),g=AC.createGain();o.type=type;o.frequency.value=f;g.gain.setValueAtTime(0.07,AC.currentTime);g.gain.exponentialRampToValueAtTime(0.001,AC.currentTime+d);o.connect(g);g.connect(AC.destination);o.start();o.stop(AC.currentTime+d);}
+
+const bgm=$('bgm');
+bgm.volume=0.5;
+function startMusic(){if(!musicOn)return;bgm.play().catch(()=>{});}
+function stopMusic(){bgm.pause();}
+function updateMusicLabels(){document.querySelectorAll('.mus').forEach(b=>b.textContent='Music: '+(musicOn?'On':'Off'));}
+function toggleMusic(){
+  musicOn=!musicOn;updateMusicLabels();
+  if(musicOn){ensureAudio();startMusic();}else stopMusic();
+}
+
+/* ==========================================================
+   INPUT
+   ========================================================== */
+// Gift drag from inventory (DOM, so it never triggers lane changes or jumps)
+$('inv').addEventListener('pointerdown',e=>{
+  const d=e.target.closest('.gift');if(!d||state!=='playing')return;
+  e.preventDefault();const gh=d.cloneNode();gh.id='ghost';document.body.appendChild(gh);drag={i:+d.dataset.i,gh};
+});
+addEventListener('pointermove',e=>{
+  if(!drag)return;
+  drag.gh.style.left=e.clientX+'px';drag.gh.style.top=e.clientY+'px';
+  const a=aimAt(e.clientX,e.clientY);if(a)showAim(a);else aimLine.visible=false;
+});
+function endDrag(e){
+  if(!drag)return;
+  const a=aimAt(e.clientX,e.clientY);
+  if(a&&e.clientY<innerHeight-100&&state==='playing')throwGift(drag.i,a);
+  drag.gh.remove();drag=null;aimLine.visible=false;
+}
+addEventListener('pointerup',endDrag);
+addEventListener('pointercancel',endDrag);
+
+// Swipe on the sky: left/right changes lane, up jumps
+const cv=$('c');
+cv.addEventListener('pointerdown',e=>{sw={x:e.clientX,y:e.clientY};});
+cv.addEventListener('pointerup',e=>{
+  if(!sw)return;
+  const dx=e.clientX-sw.x,dy=e.clientY-sw.y;
+  if(Math.abs(dy)>40&&-dy>Math.abs(dx))jump();
+  else if(Math.abs(dx)>40&&Math.abs(dx)>Math.abs(dy))changeLane(dx<0?-1:1);
+  sw=null;
+});
+addEventListener('keydown',e=>{
+  if(e.target.tagName==='INPUT')return;   // typing a name must not move the sleigh
+  if(e.code==='Escape'&&!$('board').classList.contains('hidden')){closeBoard();return;}
+  if(e.code==='Escape'&&!$('ctrl').classList.contains('hidden')){closeCtrl();return;}
+  if(e.code==='ArrowLeft'||e.code==='KeyA')changeLane(-1);
+  else if(e.code==='ArrowRight'||e.code==='KeyD')changeLane(1);
+  else if(e.code==='Space'||e.code==='ArrowUp'||e.code==='KeyW'){if(state==='playing'){e.preventDefault();jump();}}
+  else if((e.code==='Escape'||e.code==='KeyP')&&(state==='playing'||state==='paused'))togglePause();
+});
+// Block page scrolling during play, but let overlays scroll on small screens
+document.addEventListener('touchmove',e=>{if(!e.target.closest||!e.target.closest('.ov'))e.preventDefault();},{passive:false});
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&state==='playing')togglePause();});
+
+$('play').onclick=()=>{if(!getPlayer())ensurePlayer().catch(()=>{});startGame();};
+$('again').onclick=startGame;$('restart').onclick=startGame;
+$('resume').onclick=togglePause;
+$('pause').onclick=()=>{togglePause();$('pause').blur();};
+$('tomenu').onclick=toMenu;$('tomenu2').onclick=toMenu;
+$('openBoard').onclick=openBoard;$('overBoard').onclick=openBoard;
+$('boardBack').onclick=closeBoard;
+$('retrySave').onclick=submitScore;
+document.querySelectorAll('.tab').forEach(b=>b.onclick=()=>loadBoard(b.dataset.period));
+document.querySelectorAll('.mus').forEach(b=>b.onclick=toggleMusic);
+document.querySelectorAll('.ctrlOpen').forEach(b=>b.onclick=openCtrl);
+$('ctrlClose').onclick=closeCtrl;
+
+// Remember the typed name
+try{$('name').value=localStorage.getItem('sxd-name')||'';}catch(e){}
+$('name').addEventListener('input',()=>{try{localStorage.setItem('sxd-name',$('name').value);}catch(e){}});
+
+// Main loop
+function frame(now){
+  const dt=Math.min(0.05,(now-last)/1000);last=now;
+  if(state==='playing')step(dt);
+  else if(state==='menu'){moveWorld(dt,8);sleigh.position.y=Y0+Math.sin(now/250)*0.25;}
+  camX+=(sleighX*0.6-camX)*Math.min(1,dt*6);
+  cam.position.set(camX+(Math.random()-.5)*shake,Y0+3.2+jy*0.4+(Math.random()-.5)*shake,9);
+  cam.lookAt(camX*1.5,Y0-0.5,-12);
+  shake=Math.max(0,shake-dt*2);
+  renderer.render(scene,cam);
+  requestAnimationFrame(frame);
+}
+updateMusicLabels();
+toMenu();
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
