@@ -2,7 +2,7 @@
 // Bump CACHE when you change index1.html, so users get the new version.
 const CACHE = 'sxd-v1';
 const SHELL = [
-  './index1.html',
+  './index.html',
   './manifest.json',
   './icons/icon-192.png',
   './icons/icon-512.png',
