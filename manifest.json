@@ -1,15 +1,20 @@
 {
-  "name": "Santa on mission",
-  "short_name": "Santa on mission",
-  "description": "Fly the sleigh, dodge the pillars, deliver the gifts.",
+  "id": "./",
+  "name": "Santa's Christmas Dash",
+  "short_name": "Santa Dash",
+  "description": "Fly the sleigh, dodge the pillars, and deliver the gifts.",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
+  "orientation": "landscape",
   "background_color": "#0b1d3a",
   "theme_color": "#ff3b3b",
   "icons": [
-    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
-    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
-    { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+    {
+      "src": "./icons/santa-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
   ]
 }
