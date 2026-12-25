@@ -131,9 +131,8 @@ h1 .hl{background:var(--red);color:var(--white);padding:0 .08em;box-decoration-b
 <div id="hud" class="hidden">
   <span id="score"></span>
   <span id="mid"><span id="hearts"></span><span id="energy"></span></span>
-  <span id="right"><span id="dist"></span><button id="pause" aria-label="Pause">II</button></span>
+  <span id="right"><button id="pause" aria-label="Pause">II</button></span>
 </div>
-<div id="combo"></div>
 <div id="note"></div>
 <div id="inv" class="hidden"></div>
 
@@ -205,7 +204,8 @@ h1 .hl{background:var(--red);color:var(--white);padding:0 .08em;box-decoration-b
     <div><dt>Jump</dt><dd>W, Space or ↑. On touch, swipe up. Jumping clears ice gates, not pillars.</dd></div>
     <div><dt>Throw gift</dt><dd>Drag a gift from the bottom tray and release it over a house.</dd></div>
     <div><dt>Pause</dt><dd>P or Esc, or tap II.</dd></div>
-    <div><dt>Hearts</dt><dd>Pillars and gates cost one heart. Each gift delivered gives 1 energy, and every 2 energy restores one heart, up to 3. Missed houses reset your combo.</dd></div>
+    <div><dt>Score</dt><dd>Meters travelled. Gifts don't add points.</dd></div>
+    <div><dt>Hearts</dt><dd>Pillars and gates cost one heart. Each gift delivered gives 1 energy, and every 2 energy restores one heart, up to 3. Missed houses cost nothing.</dd></div>
   </dl>
   <button class="btn y wide" id="ctrlClose">Back</button>
 </div>
@@ -408,8 +408,8 @@ function throwGift(i,a){
   FLY.push({g:grp,v:flightVel(a),life:0});sfx(520,0.08,'triangle');
 }
 function note(t,c){const n=$('note');n.textContent=t;n.style.color=c;n.style.opacity=1;clearTimeout(noteT);noteT=setTimeout(()=>n.style.opacity=0,900);}
-function deliver(hit,x,z){combo++;const m=Math.min(combo,5);let pts=100;if(Math.abs(hit.x-x)<0.9&&Math.abs(hit.z-z)<0.9)pts+=50;if(hit.gold)pts+=250;score+=pts*m;delivered++;note('+'+pts*m+(m>1?' x'+m:''),'#ffd34d');sparkle(x,1,z);sfx(880,0.15,'sine');gainEnergy(ENERGY_PER_GIFT);}
-function land(x,z){let hit=null;for(const h of HOUSES){if(Math.abs(h.x-x)<3&&Math.abs(h.z-z)<3){hit=h;break;}}if(hit)deliver(hit,x,z);else{combo=0;note('Missed!','#ff8a8a');sfx(180,0.12,'sawtooth');}}
+function deliver(hit,x,z){delivered++;note('Delivered','#ffd34d');sparkle(x,1,z);sfx(880,0.15,'sine');gainEnergy(ENERGY_PER_GIFT);}
+function land(x,z){let hit=null;for(const h of HOUSES){if(Math.abs(h.x-x)<3&&Math.abs(h.z-z)<3){hit=h;break;}}if(hit)deliver(hit,x,z);else{note('Missed!','#ff8a8a');sfx(180,0.12,'sawtooth');}}
 // Every ENERGY_PER_HEART energy restores one heart, up to MAX_HEARTS.
 // While hearts are full, energy is not stored.
 function gainEnergy(n){
@@ -432,6 +432,7 @@ function step(dt){
   const now=performance.now()/1000;
   runTime+=dt;speed=Math.min(28,9+runTime*0.3);
   dist+=speed*dt*0.25;
+  score=Math.floor(dist);
   sleighX+=(LANES[lane]-sleighX)*Math.min(1,dt*10);
   // Jump physics: vertical offset above flight height
   if(jy>0||jvy>0){jvy-=G*dt;jy=Math.max(0,jy+jvy*dt);if(jy===0)jvy=0;}
@@ -471,11 +472,9 @@ function step(dt){
   hudUpdate();
 }
 function hudUpdate(){
-  $('score').textContent='Score '+score;
+  $('score').textContent=score+' m';
   $('hearts').textContent='♥'.repeat(Math.max(0,hearts))+'♡'.repeat(Math.max(0,MAX_HEARTS-hearts));
   $('energy').textContent=hearts>=MAX_HEARTS?'HEARTS FULL':'ENERGY '+energy+'/'+ENERGY_PER_HEART;
-  $('dist').textContent=Math.floor(dist)+' m';
-  $('combo').textContent=combo>=2?'Combo x'+Math.min(combo,5)+'!':'';
 }
 function sync(){
   const ov={menu:'menu',paused:'pmenu',over:'over'}[state];
@@ -486,7 +485,7 @@ function sync(){
 function endGame(){
   state='over';best=Math.max(best,score);
   try{localStorage.setItem('sxd-best',best);}catch(e){}
-  $('stats').innerHTML=`Final score: ${score}<br>Gifts delivered: ${delivered}<br>Distance: ${Math.floor(dist)} m<br>Best score: ${best}`;
+  $('stats').innerHTML=`Distance: ${score} m<br>Gifts delivered: ${delivered}<br>Best: ${best} m`;
   sync();
   pendingScore=score;
   submitScore();
